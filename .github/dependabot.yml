@@ -19,6 +19,12 @@ updates:
       npm-deps:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    ignore:
+      # `typescript` stays on 5.x as the compiler API that typescript-eslint and tsup's
+      # .d.ts build load; TypeScript 7 has no such API. The typecheck runs on TS 7
+      # through the `typescript-7` alias. Drop this once both support TS 7.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "mix"
     directory: "/elixir"

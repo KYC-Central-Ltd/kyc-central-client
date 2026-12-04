@@ -15,7 +15,7 @@ npm install
 
 ```bash
 npm test            # test suite — fetch is mocked, no network, no API key
-npm run typecheck   # tsc --noEmit
+npm run typecheck   # tsc --noEmit on TypeScript 7 (the typescript-7 alias)
 npm run lint        # eslint
 npm run format:check
 npm run build       # tsup: ESM + CJS + type declarations
