@@ -130,6 +130,30 @@ defmodule KYCCentral.Assessment do
           data_fetched_at: String.t(),
           psc_chain_depth: non_neg_integer(),
           psc_chain_depth_capped: boolean(),
+          cached: boolean(),
+          scope: String.t(),
+          people_screening: map(),
+          people_screening_off: boolean(),
+          lower_risk_factors: [map()],
+          profile: map(),
+          officers_summary: map(),
+          psc_summary: map(),
+          psc_statements_summary: map(),
+          charges_summary: map(),
+          insolvency_summary: map(),
+          filing_summary: map(),
+          disqualifications_summary: map(),
+          corporate_disqualifications_summary: map(),
+          officer_appointments_summary: map(),
+          company_exemptions_summary: map(),
+          confirmation_statements_summary: map(),
+          cs01_document_summary: map(),
+          statement_of_capital_summary: map(),
+          sanctions_summary: map(),
+          adverse_media_summary: map(),
+          fca_summary: map(),
+          gleif_summary: map(),
+          offshore_leaks_summary: map(),
           rule_results: [RuleResult.t()],
           timed_out_services: [String.t()],
           unavailable_services: [String.t()],
@@ -262,6 +286,14 @@ defmodule KYCCentral.Assessment do
       assessment.failed_rules != [] or assessment.pending_extractions != []
   end
 
+  @doc "Flags at `:critical` severity, the ones that should block onboarding."
+  @spec critical_flags(t()) :: [RiskFlag.t()]
+  def critical_flags(%__MODULE__{} = assessment), do: flags_at(assessment, [:critical])
+
+  @doc "Flags at `:high` severity."
+  @spec high_flags(t()) :: [RiskFlag.t()]
+  def high_flags(%__MODULE__{} = assessment), do: flags_at(assessment, [:high])
+
   @doc "Flags matching any of `severities`."
   @spec flags_at(t(), [RiskFlag.severity()]) :: [RiskFlag.t()]
   def flags_at(%__MODULE__{flags: flags}, severities) when is_list(severities) do
@@ -295,9 +327,14 @@ defmodule KYCCentral.Assessment do
     Enum.filter(results, &(&1.status == status))
   end
 
-  @doc "Numeric severity, ascending. Useful for sorting."
+  @doc """
+  Numeric severity, ascending. Useful for sorting.
+
+  `:unknown` ranks above `:critical`, and so does any value this function does not
+  recognise: an unrecognised severity is never ranked as low.
+  """
   @spec rank(RiskFlag.severity()) :: 0..4
-  def rank(severity), do: Map.get(@severity_rank, severity, 0)
+  def rank(severity), do: Map.get(@severity_rank, severity, @severity_rank.unknown)
 
   defp to_flag(data) when is_map(data) do
     %RiskFlag{

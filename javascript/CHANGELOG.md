@@ -28,6 +28,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `criticalFlags()` and `highFlags()` helpers.
 - Assessment fields `cached`, `scope`, `peopleScreening`, `peopleScreeningOff` and
   `lowerRiskFactors`; `RuleResult.notEvaluatedKind`; rule statuses `'to_review'` and
   `'unknown'`. `isPartial` is unchanged: `scope === 'ch_only'` and `peopleScreeningOff`
@@ -58,6 +59,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `gambling`, `hmrc_mlr`, `sra`, `cqc` (checked client-side). Anonymous allowed; 24/min
   per IP, 60/min per key.
 - `PURPOSES`, `Purpose` and `PurposeOptions` exports.
+
+### Fixed
+
+- `QueuedJob.status` now includes `'unknown'`.
 
 ### Changed
 

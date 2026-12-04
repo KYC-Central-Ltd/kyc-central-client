@@ -169,10 +169,21 @@ methods, so an `Assessment` stays a plain object — safe to put in React state,
 through `structuredClone`, or `JSON.stringify` and back:
 
 ```ts
-import { isClear, isPartial, flagsAt, flagsAtOrAbove, hasFlag, findFlag } from '@kyccentral/sdk';
+import {
+  isClear,
+  isPartial,
+  flagsAt,
+  flagsAtOrAbove,
+  criticalFlags,
+  highFlags,
+  hasFlag,
+  findFlag,
+} from '@kyccentral/sdk';
 
 isClear(assessment); // no flags raised (not proof that every screen ran)
 flagsAt(assessment, 'critical'); // blockers
+criticalFlags(assessment); // same as flagsAt(assessment, 'critical')
+highFlags(assessment); // same as flagsAt(assessment, 'high')
 flagsAtOrAbove(assessment, 'high'); // by severity
 hasFlag(assessment, 'ACCOUNTS_OVERDUE'); // by code
 findFlag(assessment, 'PSC_CHAIN_TOO_DEEP'); // -> RiskFlag | undefined

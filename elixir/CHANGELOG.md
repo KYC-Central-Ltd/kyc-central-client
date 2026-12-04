@@ -84,6 +84,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `Assessment.rank/1` ranks an unrecognised severity above `:critical`, the same as
+  `:unknown`, instead of 0.
+- The `Assessment` `@type t` now lists every struct field, including the new ones.
+- Added `Assessment.critical_flags/1` and `Assessment.high_flags/1`, mirroring the
+  Python client's `critical_flags` and `high_flags`.
 - Docs now say which routes need a key (sanctions `screen`/`entities`/`screen_names`,
   Offshore Leaks `screen_names`/`screen_company`/`node`,
   `Companies.charge_registrations/2`; `psc_chain_tree/3` needs Professional), that

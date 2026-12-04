@@ -161,7 +161,7 @@ export interface Assessment {
 /** The envelope returned when the API queues an assessment instead of running it inline. */
 export interface QueuedJob {
   job_id: string;
-  status: 'queued' | 'running' | 'done' | 'error';
+  status: 'queued' | 'running' | 'done' | 'error' | 'unknown';
   result?: JsonObject;
   error?: string;
 }
@@ -324,6 +324,20 @@ export function flagsAtOrAbove(assessment: Assessment, level: RiskLevel): RiskFl
 export function flagsAt(assessment: Assessment, ...levels: RiskLevel[]): RiskFlag[] {
   const wanted = new Set(levels);
   return assessment.flags.filter((flag) => wanted.has(flag.severity));
+}
+
+/**
+ * Flags at `'critical'` severity: the ones that should block onboarding. A flag of
+ * `'unknown'` severity is not included here; use `flagsAtOrAbove(assessment, 'critical')`
+ * to catch those too.
+ */
+export function criticalFlags(assessment: Assessment): RiskFlag[] {
+  return flagsAt(assessment, 'critical');
+}
+
+/** Flags at `'high'` severity. */
+export function highFlags(assessment: Assessment): RiskFlag[] {
+  return flagsAt(assessment, 'high');
 }
 
 /** True when a flag with `code` was raised, e.g. `"ACCOUNTS_OVERDUE"`. */

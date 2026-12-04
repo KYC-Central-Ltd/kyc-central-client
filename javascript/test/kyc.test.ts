@@ -9,10 +9,13 @@ import {
   findFlag,
   flagsAt,
   flagsAtOrAbove,
+  criticalFlags,
   hasFlag,
+  highFlags,
   isClear,
   isPartial,
   type Assessment,
+  type QueuedJob,
 } from '../src/index.js';
 import { BASE_URL, assessmentPayload, jsonResponse, mockFetch } from './helpers.js';
 
@@ -197,6 +200,28 @@ describe('assess', () => {
     expect(flagsAtOrAbove(assessment, 'critical').map((f) => f.code)).toEqual([
       'ADVERSE_MEDIA_UNCONFIRMED',
     ]);
+  });
+
+  it('criticalFlags and highFlags select by exact severity', async () => {
+    const payload = assessmentPayload();
+    payload.flags = [
+      { code: 'C', severity: 'critical', description: '' },
+      { code: 'H', severity: 'high', description: '' },
+      { code: 'M', severity: 'medium', description: '' },
+      { code: 'U', severity: 'mystery', description: '' },
+    ];
+    const assessment = await clientWith([jsonResponse(payload)]).kyc.assess('00445790');
+
+    expect(criticalFlags(assessment).map((f) => f.code)).toEqual(['C']);
+    expect(highFlags(assessment).map((f) => f.code)).toEqual(['H']);
+    // An unknown severity still ranks above critical for flagsAtOrAbove.
+    expect(flagsAtOrAbove(assessment, 'critical').map((f) => f.code)).toEqual(['C', 'U']);
+  });
+
+  it('accepts an unknown job status on a queued envelope', async () => {
+    const client = clientWith([jsonResponse({ job_id: 'j1', status: 'unknown' })]);
+    const job: QueuedJob = await client.jobs.get('j1');
+    expect(job.status).toBe('unknown');
   });
 
   it('keeps raw on flags and rule results and drops non-object entries', async () => {

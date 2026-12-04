@@ -60,6 +60,31 @@ defmodule KYCCentral.KYCTest do
       assert assessment.raw["vat_summary"] == %{"registered" => true}
     end
 
+    test "rank ranks an unrecognised severity above critical, never 0" do
+      assert Assessment.rank(:bogus) == Assessment.rank(:unknown)
+      assert Assessment.rank(nil) > Assessment.rank(:critical)
+      assert Assessment.rank("critical") > Assessment.rank(:critical)
+      assert Assessment.rank(:low) == 0
+      assert Assessment.rank(:critical) == 3
+    end
+
+    test "critical_flags and high_flags return flags of exactly that severity" do
+      payload = Stub.assessment_payload()
+
+      flags = [
+        %{"code" => "C", "severity" => "critical", "description" => "c"},
+        %{"code" => "H", "severity" => "high", "description" => "h"},
+        %{"code" => "L", "severity" => "low", "description" => "l"},
+        %{"code" => "U", "severity" => "severe", "description" => "u"}
+      ]
+
+      {client, _agent} = Stub.client([Stub.json(Map.put(payload, "flags", flags))])
+      assert {:ok, assessment} = KYCCentral.KYC.assess(client, "00445790")
+
+      assert Enum.map(Assessment.critical_flags(assessment), & &1.code) == ["C"]
+      assert Enum.map(Assessment.high_flags(assessment), & &1.code) == ["H"]
+    end
+
     test "to_review parses, and is excluded from not_evaluated" do
       payload = Stub.assessment_payload()
 

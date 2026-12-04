@@ -179,7 +179,9 @@ Helper functions keep the common checks short:
 alias KYCCentral.Assessment
 
 Assessment.clear?(assessment)                          # no flags raised (not "low risk")
-Assessment.flags_at(assessment, [:critical])           # blockers
+Assessment.critical_flags(assessment)                  # blockers
+Assessment.high_flags(assessment)                      # high-severity flags
+Assessment.flags_at(assessment, [:critical])           # any severity list
 Assessment.flags_at_or_above(assessment, :high)        # by severity
 Assessment.has_flag?(assessment, "ACCOUNTS_OVERDUE")   # by code
 Assessment.flag(assessment, "PSC_CHAIN_TOO_DEEP")      # -> RiskFlag.t() | nil

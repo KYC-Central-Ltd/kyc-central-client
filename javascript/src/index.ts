@@ -50,10 +50,12 @@ export {
 
 export {
   RISK_LEVEL_RANK,
+  criticalFlags,
   findFlag,
   flagsAt,
   flagsAtOrAbove,
   hasFlag,
+  highFlags,
   isClear,
   isPartial,
   parseAssessment,
