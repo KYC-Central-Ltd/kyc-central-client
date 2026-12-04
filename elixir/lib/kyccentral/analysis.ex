@@ -29,6 +29,10 @@ defmodule KYCCentral.Analysis do
       `"gemini"`. Defaults to whichever the API is configured with.
     * `:sections` — restrict the write-up to named sections. At most
       #{@max_sections}.
+    * `:purpose`, `:purpose_text` — why individuals are being screened, one of
+      `KYCCentral.purposes/0`; sent in the body only when set. Without one the
+      account's default applies; `"other"` needs `:purpose_text` (300 characters at
+      most). A bad value gets a 422 with code `invalid_purpose`.
     * `:context` — evidence gathered elsewhere (confirmed screening hits,
       selected filings, analyst-confirmed identity links) folded into the prompt,
       so the analysis reflects your review rather than raw unconfirmed matches.
@@ -50,6 +54,8 @@ defmodule KYCCentral.Analysis do
         |> put_optional("rule_set_id", opts[:rule_set_id])
         |> put_optional("provider", opts[:provider])
         |> put_optional("sections", sections)
+        |> put_optional("purpose", opts[:purpose])
+        |> put_optional("purpose_text", opts[:purpose_text])
         |> put_optional("context", opts[:context])
 
       Transport.request(client, :post, "/analysis/company", body: body, receive_timeout: timeout)

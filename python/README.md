@@ -15,7 +15,8 @@
 
 ---
 
-Screen a UK company against Companies House, the FCA Register, GLEIF, OFAC / UN / UK / EU sanctions lists, adverse media and the ICIJ Offshore Leaks
+Screen a UK company against Companies House, the FCA Register, GLEIF, OFAC / UN / UK / EU
+sanctions lists, adverse media and the ICIJ Offshore Leaks
 database — then run a configurable rule engine over the result and get back a structured
 list of risk flags.
 
@@ -186,11 +187,40 @@ assessment = client.kyc.assess(
   `ADVERSE_MEDIA_UNCONFIRMED`.
 - A dismissed article or match drops its flag.
 
+`confirmed_media_urls` and `dismissed_media_urls` take an article key as well as a URL.
+
 The same call takes confirmed identity links (`confirmed_psc_shareholder_links` and
-`confirmed_officer_company_links`) and the company's FCA status (`confirmed_fca_frn`, or
-`fca_not_applicable=True`). FCA Register data is for signed-in website sessions only, so
-API callers get FCA results through `confirmed_fca_frn`, which returns them in the
-assessment's `fca_summary`.
+`confirmed_officer_company_links`), overseas-entity decisions
+(`confirmed_overseas_entity_links`, `dismissed_overseas_entity_links`,
+`listed_overseas_entities`, `not_listed_overseas_entities`) and the company's FCA status.
+
+**The FCA register is no longer checked by default.** It is checked when you pass
+`confirmed_fca_frn` or `"fca"` in `sector_registries`; `fca_not_applicable=True` means
+do not check it. FCA Register data is for signed-in website sessions only, so API callers
+get FCA results through the assessment's `fca_summary`.
+
+```python
+assessment = client.kyc.assess(
+    "00445790",
+    sector_registries=["fca", "gambling"],  # fca, gambling, hmrc_mlr, sra, cqc
+    fresh=True,  # skip the result cache
+)
+```
+
+Only the listed `sector_registries` are checked. Without `fresh`, a cached result comes
+back with `cached` true and its original `checked_at`.
+
+### Why individuals are screened
+
+Screening calls take `purpose` and `purpose_text`, which are recorded on the check. The
+values are in `kyccentral.PURPOSES`: `cdd_onboarding`, `ongoing_monitoring`,
+`counterparty_check`, `sanctions_compliance`, `fraud_prevention` and `other`. `other`
+needs `purpose_text` (up to 300 characters). Without a purpose your account's default
+applies. A bad value gets a 422 with code `invalid_purpose`; the client does not check it
+for you. They are query parameters on `assess`, `sanctions`, `news`, `offshore_leaks` and
+the two disqualification methods, and body fields on `analysis.company` and
+`reports.data`. Lookups that are about a company accept `company_number` as a query
+parameter too, even on POST methods.
 
 ### Queued assessments are handled for you
 
@@ -347,7 +377,7 @@ Every documented endpoint is available. Each namespace has an identical `Async` 
 | `pscs(n)` | `GET /companies/{n}/persons-with-significant-control` |
 | `psc_statements(n)` | `GET /companies/{n}/persons-with-significant-control-statements` |
 | `psc_chain_depth(n)` | `GET /companies/{n}/psc-chain-depth` |
-| `psc_chain_tree(n)` | `GET /companies/{n}/psc-chain-tree` |
+| `psc_chain_tree(n, …)` **Professional** | `GET /companies/{n}/psc-chain-tree` |
 | `charges(n)` | `GET /companies/{n}/charges` |
 | `charge(n, charge_id)` | `GET /companies/{n}/charges/{id}` |
 | `charge_filings(n)` | `GET /companies/{n}/charges/filings` |

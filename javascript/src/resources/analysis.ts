@@ -3,6 +3,7 @@
 import { AI_TIMEOUT_MS, trimChargeKey, type Transport } from '../transport.js';
 import type { JsonObject } from '../types.js';
 import type { CallOptions } from './companies.js';
+import type { Purpose } from './screening.js';
 
 /** Options shared by the AI endpoints. */
 export interface AICallOptions extends CallOptions {
@@ -21,6 +22,10 @@ export interface AnalyseCompanyOptions extends AICallOptions {
   ruleSetId?: string;
   /** Override the AI provider, e.g. `"claude"`, `"gpt"`, `"gemini"`. */
   provider?: string;
+  /** Why individuals are being screened. See `PURPOSES`. Sent in the body only when set. */
+  purpose?: Purpose;
+  /** Required when `purpose` is `other`. At most 300 characters. */
+  purposeText?: string;
   /** Restrict the write-up to named sections. At most 50. */
   sections?: string[];
   /**
@@ -93,6 +98,8 @@ export class Analysis {
       body.sections = options.sections;
     }
     if (options.context !== undefined) body.context = options.context;
+    if (options.purpose !== undefined) body.purpose = options.purpose;
+    if (options.purposeText !== undefined) body.purpose_text = options.purposeText;
 
     return this.transport.post('/analysis/company', {
       body,

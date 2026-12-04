@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from .._transport import AsyncResource, SyncResource, _resolve_ai_timeout
+from .._transport import AsyncResource, SyncResource, _purpose_params, _resolve_ai_timeout
 
 __all__ = ["AsyncReports", "Reports"]
 
@@ -28,6 +28,8 @@ def _report_data_body(
     rule_set_ids: str | Sequence[str] | None,
     ai_provider: str | None,
     context: Mapping[str, Any] | None,
+    purpose: str | None,
+    purpose_text: str | None,
 ) -> JSON:
     body: JSON = {"company_number": company_number}
     joined_sections = _comma_joined(sections)
@@ -40,6 +42,7 @@ def _report_data_body(
         body["ai_provider"] = ai_provider
     if context is not None:
         body["context"] = dict(context)
+    body.update({k: v for k, v in _purpose_params(purpose, purpose_text).items() if v is not None})
     return body
 
 
@@ -54,6 +57,8 @@ class Reports(SyncResource):
         rule_set_ids: str | Sequence[str] | None = None,
         ai_provider: str | None = None,
         context: Mapping[str, Any] | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
         timeout: float | None = None,
     ) -> JSON:
         """The full report as JSON instead of a PDF.
@@ -82,6 +87,11 @@ class Reports(SyncResource):
                 silently ignored). There is no FCA key: FCA Register data is for
                 signed-in website sessions only, and API callers get FCA results
                 through ``kyc.assess(confirmed_fca_frn=...)``.
+            purpose: Why individuals are being screened, one of
+                :data:`kyccentral.PURPOSES`. Without one, your account's default
+                applies. ``"other"`` needs ``purpose_text``.
+            purpose_text: Your own words when ``purpose`` is ``"other"``, up to
+                300 characters.
             timeout: Seconds to wait for this call. Defaults to 120, or the
                 client's timeout if that is longer.
 
@@ -94,7 +104,15 @@ class Reports(SyncResource):
         """
         return self._post(
             "/billing/report-data",
-            json=_report_data_body(company_number, sections, rule_set_ids, ai_provider, context),
+            json=_report_data_body(
+                company_number,
+                sections,
+                rule_set_ids,
+                ai_provider,
+                context,
+                purpose,
+                purpose_text,
+            ),
             timeout=_resolve_ai_timeout(self._transport.config.timeout, timeout),
         )
 
@@ -110,11 +128,21 @@ class AsyncReports(AsyncResource):
         rule_set_ids: str | Sequence[str] | None = None,
         ai_provider: str | None = None,
         context: Mapping[str, Any] | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
         timeout: float | None = None,
     ) -> JSON:
         """The full report as JSON instead of a PDF."""
         return await self._post(
             "/billing/report-data",
-            json=_report_data_body(company_number, sections, rule_set_ids, ai_provider, context),
+            json=_report_data_body(
+                company_number,
+                sections,
+                rule_set_ids,
+                ai_provider,
+                context,
+                purpose,
+                purpose_text,
+            ),
             timeout=_resolve_ai_timeout(self._transport.config.timeout, timeout),
         )

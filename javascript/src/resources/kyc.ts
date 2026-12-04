@@ -13,13 +13,14 @@ import { JobFailedError, JobTimeoutError } from '../errors.js';
 import { seg, type Transport } from '../transport.js';
 import { parseAssessment, type Assessment, type JsonObject, type QueuedJob } from '../types.js';
 import type { CallOptions } from './companies.js';
+import type { PurposeOptions } from './screening.js';
 
 export const DEFAULT_POLL_INTERVAL_MS = 2_000;
 export const DEFAULT_POLL_TIMEOUT_MS = 180_000;
 
 const QUEUED_STATUSES = new Set(['queued', 'running']);
 
-export interface AssessOptions extends CallOptions {
+export interface AssessOptions extends PurposeOptions {
   /** Company name to search — the top result is assessed. Alternative to a number. */
   q?: string;
   /** Rule set slug. Defaults to the API's `"default"` set. */
@@ -27,13 +28,14 @@ export interface AssessOptions extends CallOptions {
   /** Run one rule instead of a whole set, e.g. `"ACCOUNTS_OVERDUE"`. Overrides `ruleSetId`. */
   ruleCode?: string;
   /**
-   * Adverse-media article URLs an analyst has reviewed and confirmed as genuine.
-   * Recorded and passed to the AI analysis. Does not change severity: adverse-media
+   * Adverse-media article keys (an `article_key`, or a legacy article URL) an analyst
+   * has reviewed and confirmed as genuine. Recorded and passed to the AI analysis. Does not change severity: adverse-media
    * flags always stay at low-severity `ADVERSE_MEDIA_UNCONFIRMED`.
    */
   confirmedMediaUrls?: string[];
   /**
-   * Adverse-media article URLs an analyst has confirmed as not relevant. Drops
+   * Adverse-media article keys (an `article_key`, or a legacy article URL) an analyst
+   * has confirmed as not relevant. Drops
    * `ADVERSE_MEDIA_UNCONFIRMED` for those articles.
    */
   dismissedMediaUrls?: string[];
@@ -59,10 +61,43 @@ export interface AssessOptions extends CallOptions {
   /** An analyst-confirmed FCA firm reference number (FRN) for this company. At most 10 characters. */
   confirmedFcaFrn?: string;
   /**
-   * The analyst has marked this company as not FCA-regulated. Wins over
-   * `confirmedFcaFrn` when both are set.
+   * Do not check the FCA register. Ignored when `sectorRegistries` includes `"fca"`.
+   * Wins over `confirmedFcaFrn` when both are set.
    */
   fcaNotApplicable?: boolean;
+  /**
+   * Skip the result cache and run the assessment again. Rate limits apply as usual,
+   * and on the free plan it uses one of the month's assessments once it completes.
+   * Without it, a cached result is returned with `cached` true and its original
+   * `checkedAt`. Sent only when true.
+   */
+  fresh?: boolean;
+  /**
+   * Sector registries to check, from `fca`, `gambling`, `hmrc_mlr`, `sra`, `cqc`
+   * (passed through, not validated). Only listed registries are checked. Without
+   * any, the FCA register is checked only when `confirmedFcaFrn` is given: FCA is no
+   * longer checked by default.
+   */
+  sectorRegistries?: string[];
+  /**
+   * Linked overseas entities (OE numbers) the caller has marked as listed. Overrides
+   * the GLEIF check: suppresses `OE_NO_BENEFICIAL_OWNER_IDENTIFIED` and lets a PSC
+   * chain ending there count as a listed group.
+   */
+  listedOverseasEntities?: string[];
+  /** Linked overseas entities (OE numbers) marked as NOT listed, overriding the GLEIF check. */
+  notListedOverseasEntities?: string[];
+  /**
+   * Analyst-confirmed links between an overseas corporate party (PSC, officer,
+   * shareholder or charge holder) and its Register of Overseas Entities registration,
+   * each `"<party name>||<OE number>"`.
+   */
+  confirmedOverseasEntityLinks?: string[];
+  /**
+   * Overseas-entity candidates the caller has rejected for a party, each
+   * `"<party name>||<OE number>"`. A dismissed candidate is never linked automatically.
+   */
+  dismissedOverseasEntityLinks?: string[];
   /** Poll a queued assessment to completion. Default `true`. */
   wait?: boolean;
   /** Milliseconds between polls of a queued job. */
@@ -182,6 +217,14 @@ export class Kyc {
         confirmed_officer_company_link: options.confirmedOfficerCompanyLinks,
         confirmed_fca_frn: options.confirmedFcaFrn,
         fca_not_applicable: options.fcaNotApplicable ? true : undefined,
+        fresh: options.fresh ? true : undefined,
+        sector_registry: options.sectorRegistries,
+        listed_overseas_entity: options.listedOverseasEntities,
+        not_listed_overseas_entity: options.notListedOverseasEntities,
+        confirmed_overseas_entity_link: options.confirmedOverseasEntityLinks,
+        dismissed_overseas_entity_link: options.dismissedOverseasEntityLinks,
+        purpose: options.purpose,
+        purpose_text: options.purposeText,
       },
       signal: options.signal,
     });

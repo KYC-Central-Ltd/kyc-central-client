@@ -89,12 +89,37 @@ defmodule KYCCentral.KYC do
       see `KYCCentral.RuleSets.list/1`.
     * `:rule_code` — run a single rule instead of a whole set, e.g.
       `"ACCOUNTS_OVERDUE"`. Overrides `:rule_set_id`.
-    * `:confirmed_media_urls` — adverse-media article URLs an analyst has
-      reviewed and confirmed as genuine. Recorded and passed to the AI analysis.
+    * `:fresh` — skip the result cache and run the assessment again. Sent only when
+      `true`. Rate limits apply as usual, and on the free plan it uses one of the
+      month's assessments once it completes. Without it, a cached result is returned
+      with `:cached` true and its original `:checked_at`.
+    * `:sector_registries` — sector registries to check, one of `"fca"`, `"gambling"`,
+      `"hmrc_mlr"`, `"sra"`, `"cqc"` (passed through, not validated here). Only
+      listed registries are checked. Without any, the FCA register is checked only
+      when `:confirmed_fca_frn` is given. Sent as repeated `sector_registry` keys.
+    * `:listed_overseas_entities` — linked overseas entities (OE numbers) the caller
+      has marked as listed. Overrides the GLEIF check. Sent as repeated
+      `listed_overseas_entity` keys.
+    * `:not_listed_overseas_entities` — linked overseas entities (OE numbers) marked
+      as NOT listed, overriding the GLEIF check. Sent as repeated
+      `not_listed_overseas_entity` keys.
+    * `:confirmed_overseas_entity_links` — analyst-confirmed links between an
+      overseas corporate party and its Register of Overseas Entities registration,
+      each formatted `"<party name>||<OE number>"`. Sent as repeated
+      `confirmed_overseas_entity_link` keys.
+    * `:dismissed_overseas_entity_links` — overseas-entity candidates the caller has
+      rejected, in the same format. A dismissed candidate is never linked
+      automatically. Sent as repeated `dismissed_overseas_entity_link` keys.
+    * `:purpose`, `:purpose_text` — why individuals are being screened, one of
+      `KYCCentral.purposes/0`. Without one the account's default applies; `"other"`
+      needs `:purpose_text` (300 characters at most). A bad value gets a 422 with
+      code `invalid_purpose`.
+    * `:confirmed_media_urls` — adverse-media article keys (or legacy article URLs)
+      an analyst has reviewed and confirmed as genuine. Recorded and passed to the AI analysis.
       Does not change severity: adverse-media flags always stay at low-severity
       `ADVERSE_MEDIA_UNCONFIRMED`.
-    * `:dismissed_media_urls` — adverse-media article URLs an analyst has
-      confirmed as not relevant. Drops `ADVERSE_MEDIA_UNCONFIRMED` for those
+    * `:dismissed_media_urls` — adverse-media article keys (or legacy article URLs)
+      an analyst has confirmed as not relevant. Drops `ADVERSE_MEDIA_UNCONFIRMED` for those
       articles.
     * `:confirmed_leak_ids` — ICIJ Offshore Leaks match ids an analyst has
       confirmed as genuine. Raises `OFFSHORE_LEAKS_HIT` for those matches in
@@ -108,10 +133,17 @@ defmodule KYCCentral.KYC do
       `"<officer name>||<company number>"`.
       `KYCCentral.Companies.officer_company_matches/2` suggests candidates.
     * `:confirmed_fca_frn` — an analyst-confirmed FCA firm reference number (FRN)
-      for this company. At most 10 characters.
-    * `:fca_not_applicable` — the analyst has marked this company as not
-      FCA-regulated. Wins over `:confirmed_fca_frn` when both are set. Sent only
-      when `true`.
+      for this company. At most 10 characters. Ignored when `:sector_registries` is
+      given without `"fca"`.
+    * `:fca_not_applicable` — do not check the FCA register. Wins over
+      `:confirmed_fca_frn` when both are set; ignored when `:sector_registries`
+      includes `"fca"`. Sent only when `true`.
+
+  **FCA is no longer checked by default.** It needs `:confirmed_fca_frn` or `"fca"` in
+  `:sector_registries`. The FCA results come back in the assessment's `fca_summary`.
+
+  ## Polling options
+
     * `:wait` — poll a queued assessment to completion. Defaults to `true`.
     * `:poll_interval` — milliseconds between polls; a positive integer. Defaults to
       `#{@default_poll_interval}`.
@@ -194,7 +226,15 @@ defmodule KYCCentral.KYC do
       confirmed_psc_shareholder_link: opts[:confirmed_psc_shareholder_links],
       confirmed_officer_company_link: opts[:confirmed_officer_company_links],
       confirmed_fca_frn: opts[:confirmed_fca_frn],
-      fca_not_applicable: if(opts[:fca_not_applicable] == true, do: true)
+      fca_not_applicable: if(opts[:fca_not_applicable] == true, do: true),
+      fresh: if(opts[:fresh] == true, do: true),
+      sector_registry: opts[:sector_registries],
+      listed_overseas_entity: opts[:listed_overseas_entities],
+      not_listed_overseas_entity: opts[:not_listed_overseas_entities],
+      confirmed_overseas_entity_link: opts[:confirmed_overseas_entity_links],
+      dismissed_overseas_entity_link: opts[:dismissed_overseas_entity_links],
+      purpose: opts[:purpose],
+      purpose_text: opts[:purpose_text]
     ]
 
     Transport.request(client, :get, "/kyc/assess", params: params)

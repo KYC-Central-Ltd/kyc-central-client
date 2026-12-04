@@ -39,6 +39,20 @@ defmodule KYCCentral do
 
   alias KYCCentral.Transport
 
+  @purposes ~w(cdd_onboarding ongoing_monitoring counterparty_check sanctions_compliance
+               fraud_prevention other)
+
+  @doc """
+  The values accepted by the `:purpose` option of the person-screening calls.
+
+  `:purpose` records why individuals are being screened. `"other"` requires
+  `:purpose_text` (300 characters at most). Without a purpose, the account's
+  default applies. The client does not validate the value: a bad one gets a 422
+  with code `invalid_purpose`.
+  """
+  @spec purposes() :: [String.t()]
+  def purposes, do: @purposes
+
   @default_base_url "https://api.kyccentral.co.uk"
   @default_receive_timeout 30_000
   @default_max_retries 2

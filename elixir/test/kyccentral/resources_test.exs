@@ -270,6 +270,189 @@ defmodule KYCCentral.ResourcesTest do
     end
   end
 
+  describe "purpose and company_number parameters" do
+    test "a purpose-carrying GET sends the exact query string" do
+      {client, agent} = Stub.client([Stub.json(%{})])
+
+      assert {:ok, _} =
+               KYCCentral.Sanctions.screen(client, "Alice Example",
+                 company_number: "00445790",
+                 purpose: "other",
+                 purpose_text: "ad hoc"
+               )
+
+      url = Stub.call(agent).url
+
+      assert url ==
+               "https://api.test.invalid/v1/sanctions/screen?name=Alice+Example" <>
+                 "&company_number=00445790&purpose=other&purpose_text=ad+hoc"
+    end
+
+    test "a purpose-carrying POST puts purpose in the query and names in the body" do
+      {client, agent} = Stub.client([Stub.json(%{})])
+
+      assert {:ok, _} =
+               KYCCentral.Sanctions.screen_names(client, ["Alice Example"],
+                 company_number: "00445790",
+                 purpose: "cdd_onboarding"
+               )
+
+      assert Stub.call(agent).url ==
+               "https://api.test.invalid/v1/sanctions/screen-names" <>
+                 "?company_number=00445790&purpose=cdd_onboarding"
+
+      assert Stub.body(agent) == %{"names" => ["Alice Example"]}
+    end
+
+    test "params are omitted when unset" do
+      {client, agent} = Stub.client([Stub.json(%{})])
+
+      assert {:ok, _} = KYCCentral.Sanctions.screen_names(client, ["Alice Example"])
+      assert {:ok, _} = KYCCentral.News.search_names(client, ["Alice Example"])
+      assert {:ok, _} = KYCCentral.Sanctions.entities(client)
+
+      for index <- 0..2, do: assert(Stub.query(agent, index) == [])
+    end
+
+    test "every other purpose-carrying route sends purpose and purpose_text" do
+      {client, agent} = Stub.client([Stub.json(%{})])
+      opts = [purpose: "other", purpose_text: "why"]
+      entity = [%{key: "k", names: ["Alice"]}]
+
+      assert {:ok, _} = KYCCentral.Sanctions.entities(client, opts ++ [company_number: "1"])
+      assert {:ok, _} = KYCCentral.News.search_names(client, ["Alice"], opts)
+      assert {:ok, _} = KYCCentral.News.search_entities(client, entity, opts)
+      assert {:ok, _} = KYCCentral.News.screen_company(client, "00445790", opts)
+      assert {:ok, _} = KYCCentral.OffshoreLeaks.screen_names(client, ["Alice"], opts)
+      assert {:ok, _} = KYCCentral.OffshoreLeaks.screen_company(client, "00445790", opts)
+
+      assert {:ok, _} =
+               KYCCentral.OffshoreLeaks.node(client, "n1", opts ++ [company_number: "00445790"])
+
+      assert {:ok, _} = KYCCentral.Companies.disqualifications(client, "00445790", opts)
+
+      assert {:ok, _} =
+               KYCCentral.Companies.officer_disqualification(client, "00445790", "o1", opts)
+
+      for index <- 0..8 do
+        assert Stub.query_value(agent, "purpose", index) == "other"
+        assert Stub.query_value(agent, "purpose_text", index) == "why"
+      end
+
+      assert Stub.query_value(agent, "company_number", 0) == "1"
+      assert Stub.query_value(agent, "company_number", 6) == "00445790"
+    end
+
+    test "purposes lists the documented values" do
+      assert KYCCentral.purposes() ==
+               ~w(cdd_onboarding ongoing_monitoring counterparty_check sanctions_compliance
+                  fraud_prevention other)
+    end
+
+    test "analysis.company and reports.data carry purpose in the body only when set" do
+      {client, agent} = Stub.client([Stub.json(%{})])
+
+      assert {:ok, _} =
+               KYCCentral.Analysis.company(client, "00445790",
+                 purpose: "other",
+                 purpose_text: "why"
+               )
+
+      assert {:ok, _} = KYCCentral.Reports.data(client, "00445790", purpose: "cdd_onboarding")
+      assert {:ok, _} = KYCCentral.Analysis.company(client, "00445790")
+
+      assert Stub.body(agent, 0) == %{
+               "company_number" => "00445790",
+               "purpose" => "other",
+               "purpose_text" => "why"
+             }
+
+      assert Stub.body(agent, 1) == %{
+               "company_number" => "00445790",
+               "purpose" => "cdd_onboarding"
+             }
+
+      assert Stub.body(agent, 2) == %{"company_number" => "00445790"}
+    end
+
+    test "psc_chain_tree sends repeated singular overseas-entity keys" do
+      {client, agent} = Stub.client([Stub.json(%{})])
+
+      assert {:ok, _} =
+               KYCCentral.Companies.psc_chain_tree(client, "00445790",
+                 confirmed_overseas_entity_links: ["A||OE1", "B||OE2"],
+                 dismissed_overseas_entity_links: ["C||OE3"]
+               )
+
+      assert Stub.query_values(agent, "confirmed_overseas_entity_link") == ["A||OE1", "B||OE2"]
+      assert Stub.query_values(agent, "dismissed_overseas_entity_link") == ["C||OE3"]
+    end
+  end
+
+  describe "entity search group, sources and wait_seconds" do
+    test "sends group, sources and wait_seconds, and company_number in the query" do
+      {client, agent} = Stub.client([Stub.json(%{"status" => "pending", "search_id" => "s1"})])
+
+      sources = [%{label: "Officer", detail: "Director"}, %{"label" => "PSC"}]
+
+      assert {:ok, _} =
+               KYCCentral.News.search_entities(
+                 client,
+                 [
+                   %{key: "e1", names: ["Alice Example"], group: "people", sources: sources},
+                   %{"key" => "e2", "names" => ["Acme Ltd"], "group" => "company"},
+                   %{key: "e3", names: ["Plain"]}
+                 ],
+                 wait_seconds: 10,
+                 company_number: "00445790",
+                 purpose: "cdd_onboarding"
+               )
+
+      assert Stub.body(agent) == %{
+               "entities" => [
+                 %{
+                   "key" => "e1",
+                   "names" => ["Alice Example"],
+                   "group" => "people",
+                   "sources" => [
+                     %{"label" => "Officer", "detail" => "Director"},
+                     %{"label" => "PSC"}
+                   ]
+                 },
+                 %{"key" => "e2", "names" => ["Acme Ltd"], "group" => "company"},
+                 %{"key" => "e3", "names" => ["Plain"]}
+               ],
+               "wait_seconds" => 10
+             }
+
+      assert Stub.query(agent) == [
+               {"company_number", "00445790"},
+               {"purpose", "cdd_onboarding"}
+             ]
+    end
+
+    test "rejects a bad group or wait_seconds before any request" do
+      {client, agent} = Stub.client([Stub.json(%{})])
+      entity = [%{key: "e1", names: ["Alice"]}]
+
+      assert {:error, %Error{kind: :invalid_argument, message: message}} =
+               KYCCentral.News.search_entities(client, [%{key: "e1", names: ["A"], group: "x"}])
+
+      assert message =~ "company, people"
+
+      for bad <- [0, 0.5, 31, "5"] do
+        assert {:error, %Error{kind: :invalid_argument, message: wait_message}} =
+                 KYCCentral.News.search_entities(client, entity, wait_seconds: bad)
+
+        assert wait_message =~ "1 to 30"
+      end
+
+      assert {:ok, _} = KYCCentral.News.search_entities(client, entity, wait_seconds: 1)
+      assert {:ok, _} = KYCCentral.News.search_entities(client, entity, wait_seconds: 30)
+      assert Stub.call_count(agent) == 2
+    end
+  end
+
   describe "analysis and docs" do
     test "builds the analysis body" do
       {client, agent} = Stub.client([Stub.json(%{})])

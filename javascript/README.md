@@ -206,6 +206,28 @@ The same call takes confirmed identity links (`confirmedPscShareholderLinks` and
 `confirmedFcaFrn` on `kyc.assess` is how API callers get FCA results: they come back in
 `fcaSummary`. `analysis.company` and `reports.data` take no FCA parameter.
 
+### Fresh runs, sector registries and overseas entities
+
+`kyc.assess` takes `fresh: true` to bypass the result cache (a cached result comes back
+with `cached` true and its original `checkedAt`). **FCA is no longer checked by
+default:** it needs `confirmedFcaFrn` or `'fca'` in `sectorRegistries`
+(`fca`, `gambling`, `hmrc_mlr`, `sra`, `cqc`; only listed registries are checked).
+`fcaNotApplicable` means "do not check FCA". `confirmedMediaUrls` and `dismissedMediaUrls`
+also accept an adverse-media article key. Overseas-entity decisions go in
+`listedOverseasEntities`, `notListedOverseasEntities`, `confirmedOverseasEntityLinks` and
+`dismissedOverseasEntityLinks`.
+
+### Purpose of the lookup
+
+Screening calls take `purpose` and `purposeText`: why individuals are being screened.
+Values are `cdd_onboarding`, `ongoing_monitoring`, `counterparty_check`,
+`sanctions_compliance`, `fraud_prevention` and `other` (exported as `PURPOSES`). `other`
+requires `purposeText` (at most 300 characters). Without a purpose, the account's default
+applies. A bad value gets a 422 with code `invalid_purpose`; the client does not validate
+it. They are query parameters on the GET and batch calls and body fields on
+`analysis.company` and `reports.data`. Several person-screening calls also take
+`companyNumber`, the company the lookup is about (a query parameter, even on POST).
+
 ### Queued assessments are handled for you
 
 A cold assessment can take longer than a sensible HTTP timeout, so the API may answer
@@ -362,7 +384,7 @@ Every documented endpoint is available.
 | `pscs(n)`                                                  | `GET /companies/{n}/persons-with-significant-control`            |
 | `pscStatements(n)`                                         | `GET /companies/{n}/persons-with-significant-control-statements` |
 | `pscChainDepth(n)`                                         | `GET /companies/{n}/psc-chain-depth`                             |
-| `pscChainTree(n)`                                          | `GET /companies/{n}/psc-chain-tree`                              |
+| `pscChainTree(n, opts?)` **Professional**                  | `GET /companies/{n}/psc-chain-tree`                              |
 | `chargeFilings(n)`                                         | `GET /companies/{n}/charges/filings`                             |
 | `charges(n)`                                               | `GET /companies/{n}/charges`                                     |
 | `charge(n, chargeId)`                                      | `GET /companies/{n}/charges/{id}`                                |

@@ -8,6 +8,7 @@ from typing import Any
 from .._transport import (
     AsyncResource,
     SyncResource,
+    _lookup_params,
     _names_body,
     _overseas_link_params,
     _purpose_params,
@@ -44,8 +45,17 @@ def _resolved_links_body(urls: Sequence[str]) -> JSON:
     return {"urls": url_list}
 
 
-def _entities_body(entities: Iterable[Mapping[str, Any]]) -> JSON:
-    """Validate the ``{"entities": [{"key", "names"}]}`` body shape."""
+_ENTITY_GROUPS = ("company", "people")
+
+#: Declared in the API schema for ``wait_seconds`` on ``news.search_entities``.
+MIN_WAIT_SECONDS = 1.0
+MAX_WAIT_SECONDS = 30.0
+
+
+def _entities_body(
+    entities: Iterable[Mapping[str, Any]], wait_seconds: float | None = None
+) -> JSON:
+    """Validate the ``{"entities": [{"key", "names", "group"?, "sources"?}]}`` body shape."""
     payload: list[JSON] = []
     for entity in entities:
         key = str(entity.get("key", "")).strip()
@@ -54,10 +64,31 @@ def _entities_body(entities: Iterable[Mapping[str, Any]]) -> JSON:
             raise ValueError("each entity needs a non-empty 'key'")
         if not names:
             raise ValueError(f"entity {key!r} needs at least one name")
-        payload.append({"key": key, "names": names})
+        item: JSON = {"key": key, "names": names}
+        group = entity.get("group")
+        if group is not None:
+            if group not in _ENTITY_GROUPS:
+                raise ValueError(
+                    f"entity {key!r} group must be one of {_ENTITY_GROUPS}, got {group!r}"
+                )
+            item["group"] = group
+        sources = entity.get("sources")
+        if sources is not None:
+            item["sources"] = [dict(source) for source in sources]
+        payload.append(item)
     if not payload:
         raise ValueError("entities must contain at least one entry")
-    return {"entities": payload}
+    body: JSON = {"entities": payload}
+    if wait_seconds is not None:
+        if isinstance(wait_seconds, bool) or not (
+            MIN_WAIT_SECONDS <= wait_seconds <= MAX_WAIT_SECONDS
+        ):
+            raise ValueError(
+                f"wait_seconds must be between {MIN_WAIT_SECONDS:g} and "
+                f"{MAX_WAIT_SECONDS:g}, got {wait_seconds!r}"
+            )
+        body["wait_seconds"] = wait_seconds
+    return body
 
 
 def _entities_params(
@@ -67,6 +98,9 @@ def _entities_params(
     dataset: str | None,
     page: int | None,
     page_size: int | None,
+    company_number: str | None,
+    purpose: str | None,
+    purpose_text: str | None,
 ) -> JSON:
     return {
         "search": search,
@@ -75,6 +109,7 @@ def _entities_params(
         "dataset": dataset,
         "page": page,
         "page_size": page_size,
+        **_lookup_params(company_number, purpose, purpose_text),
     }
 
 
@@ -100,8 +135,15 @@ class Sanctions(SyncResource):
         *,
         threshold: int | None = None,
         vector_threshold: float | None = None,
+        company_number: str | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
     ) -> JSON:
-        """Screen a single name.
+        """Screen a single name. **Requires an API key.**
+
+        Returns 422 for a name under 3 letters or one made only of generic words.
+        The response reports ``people_excluded`` and ``people_excluded_reason`` when
+        the account's person screening leaves people out.
 
         Args:
             name: Person or organisation name to screen.
@@ -109,20 +151,51 @@ class Sanctions(SyncResource):
                 the server default; lower values return more, weaker candidates.
             vector_threshold: Vector-similarity threshold, from 0.0 to 1.0.
                 Overrides the server default.
+            company_number: The company the lookup is about, recorded on the check.
+            purpose: Why individuals are being screened, one of
+                :data:`kyccentral.PURPOSES`. Without one, your account's default
+                applies. ``"other"`` needs ``purpose_text``.
+            purpose_text: Your own words when ``purpose`` is ``"other"``, up to
+                300 characters.
         """
         return self._get(
             "/sanctions/screen",
-            params={"name": name, "threshold": threshold, "vector_threshold": vector_threshold},
+            params={
+                "name": name,
+                "threshold": threshold,
+                "vector_threshold": vector_threshold,
+                **_lookup_params(company_number, purpose, purpose_text),
+            },
         )
 
-    def screen_names(self, names: Sequence[str]) -> JSON:
+    def screen_names(
+        self,
+        names: Sequence[str],
+        *,
+        company_number: str | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
         """Screen up to 500 names in one request.
 
         Far cheaper than a loop over :meth:`screen`: one request against your
-        rate limit instead of one per name.
+        rate limit instead of one per name. **Requires an API key.** Can answer
+        403 with code ``people_screening_off`` when person screening is switched
+        off for the account.
+
+        Args:
+            names: One to 500 names.
+            company_number: The company the lookup is about, recorded on the check.
+            purpose: Why individuals are being screened, one of
+                :data:`kyccentral.PURPOSES`. Without one, your account's default
+                applies. ``"other"`` needs ``purpose_text``.
+            purpose_text: Your own words when ``purpose`` is ``"other"``, up to
+                300 characters.
         """
         return self._post(
-            "/sanctions/screen-names", json=_names_body(names, limit=MAX_SCREEN_NAMES)
+            "/sanctions/screen-names",
+            json=_names_body(names, limit=MAX_SCREEN_NAMES),
+            params=_lookup_params(company_number, purpose, purpose_text),
         )
 
     def screen_company(
@@ -168,18 +241,40 @@ class Sanctions(SyncResource):
         dataset: str | None = None,
         page: int | None = None,
         page_size: int | None = None,
+        company_number: str | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
     ) -> JSON:
-        """Browse the underlying sanctions entities.
+        """Browse the underlying sanctions entities. **Requires an API key.**
+
+        The response reports ``people_excluded`` and ``people_excluded_reason``
+        when the account's person screening leaves people out.
 
         Args:
             search: Substring filter on entity name.
             entity_type: e.g. ``"person"`` or ``"organization"``.
             sanctioned: Filter to currently-designated entities.
             dataset: Restrict to one source list, e.g. ``"gb_fcdo_sanctions"``.
+            company_number: The company the lookup is about, recorded on the check.
+            purpose: Why individuals are being screened, one of
+                :data:`kyccentral.PURPOSES`. Without one, your account's default
+                applies. ``"other"`` needs ``purpose_text``.
+            purpose_text: Your own words when ``purpose`` is ``"other"``, up to
+                300 characters.
         """
         return self._get(
             "/sanctions/entities",
-            params=_entities_params(search, entity_type, sanctioned, dataset, page, page_size),
+            params=_entities_params(
+                search,
+                entity_type,
+                sanctioned,
+                dataset,
+                page,
+                page_size,
+                company_number,
+                purpose,
+                purpose_text,
+            ),
         )
 
 
@@ -200,17 +295,34 @@ class AsyncSanctions(AsyncResource):
         *,
         threshold: int | None = None,
         vector_threshold: float | None = None,
+        company_number: str | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
     ) -> JSON:
         """Screen a single name."""
         return await self._get(
             "/sanctions/screen",
-            params={"name": name, "threshold": threshold, "vector_threshold": vector_threshold},
+            params={
+                "name": name,
+                "threshold": threshold,
+                "vector_threshold": vector_threshold,
+                **_lookup_params(company_number, purpose, purpose_text),
+            },
         )
 
-    async def screen_names(self, names: Sequence[str]) -> JSON:
+    async def screen_names(
+        self,
+        names: Sequence[str],
+        *,
+        company_number: str | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
         """Screen up to 500 names in one request."""
         return await self._post(
-            "/sanctions/screen-names", json=_names_body(names, limit=MAX_SCREEN_NAMES)
+            "/sanctions/screen-names",
+            json=_names_body(names, limit=MAX_SCREEN_NAMES),
+            params=_lookup_params(company_number, purpose, purpose_text),
         )
 
     async def screen_company(
@@ -238,11 +350,24 @@ class AsyncSanctions(AsyncResource):
         dataset: str | None = None,
         page: int | None = None,
         page_size: int | None = None,
+        company_number: str | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
     ) -> JSON:
         """Browse the underlying sanctions entities."""
         return await self._get(
             "/sanctions/entities",
-            params=_entities_params(search, entity_type, sanctioned, dataset, page, page_size),
+            params=_entities_params(
+                search,
+                entity_type,
+                sanctioned,
+                dataset,
+                page,
+                page_size,
+                company_number,
+                purpose,
+                purpose_text,
+            ),
         )
 
 
@@ -255,29 +380,107 @@ class News(SyncResource):
     specific article.
     """
 
-    def search_names(self, names: Sequence[str]) -> JSON:
+    def search_names(
+        self,
+        names: Sequence[str],
+        *,
+        company_number: str | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
         """Search adverse media for a batch of names.
 
         The per-request cap is set server-side and can be tuned by the operator,
-        so a large batch may be rejected with a 422.
-        """
-        return self._post("/news/search-names", json=_names_body(names))
+        so a large batch may be rejected with a 422. Can answer 403 with code
+        ``people_screening_off`` when person screening is switched off for the
+        account.
 
-    def search_entities(self, entities: Iterable[Mapping[str, Any]]) -> JSON:
+        Args:
+            names: The names to search.
+            company_number: The company the lookup is about, recorded on the check.
+            purpose: Why individuals are being screened, one of
+                :data:`kyccentral.PURPOSES`. Without one, your account's default
+                applies. ``"other"`` needs ``purpose_text``.
+            purpose_text: Your own words when ``purpose`` is ``"other"``, up to
+                300 characters.
+        """
+        return self._post(
+            "/news/search-names",
+            json=_names_body(names),
+            params=_lookup_params(company_number, purpose, purpose_text),
+        )
+
+    def search_entities(
+        self,
+        entities: Iterable[Mapping[str, Any]],
+        *,
+        wait_seconds: float | None = None,
+        company_number: str | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
         """Search adverse media for entities that each have several known names.
+
+        With ``wait_seconds`` the response has a ``status`` of ``"done"`` or
+        ``"pending"``. When pending it also has a ``search_id``, the partial
+        ``results`` finished so far and the ``pending_keys`` still running; finish
+        it with :meth:`search_entities_result`. Without ``wait_seconds`` the
+        response has no ``status``. People are searched only where your account's
+        declaration covers officers and PSCs; the rest are counted in
+        ``people_not_screened``, and without a ``company_number`` nothing is
+        searched for people.
 
         Args:
             entities: Dicts of ``{"key": "...", "names": ["...", ...]}``. The key
                 is yours to choose and is echoed back on the results, so use it to
-                join hits onto your own records.
-        """
-        return self._post("/news/search-entities", json=_entities_body(entities))
+                join hits onto your own records. Each may also carry a ``group``
+                (``"company"`` or ``"people"``) and ``sources``, a list of
+                ``{"label": ..., "detail": ...}`` as returned by
+                :meth:`screen_entities`.
+            wait_seconds: Answer after at most this many seconds, from 1 to 30.
+            company_number: The company the lookup is about, recorded on the check.
+            purpose: Why individuals are being screened, one of
+                :data:`kyccentral.PURPOSES`. Without one, your account's default
+                applies. ``"other"`` needs ``purpose_text``.
+            purpose_text: Your own words when ``purpose`` is ``"other"``, up to
+                300 characters.
 
-    def screen_company(self, company_number: str) -> JSON:
-        """Search adverse media for a company and its officers and PSCs."""
+        Raises:
+            ValueError: An entity has no key or names, ``group`` is not
+                ``"company"`` or ``"people"``, or ``wait_seconds`` is outside 1 to 30.
+        """
+        return self._post(
+            "/news/search-entities",
+            json=_entities_body(entities, wait_seconds),
+            params=_lookup_params(company_number, purpose, purpose_text),
+        )
+
+    def screen_company(
+        self,
+        company_number: str,
+        *,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
+        """Search adverse media for a company and its officers and PSCs.
+
+        Company-mode results report ``people_not_screened``, the number of people
+        left out. A person who was not searched is not a person who was cleared.
+
+        Args:
+            company_number: Companies House number to search.
+            purpose: Why individuals are being screened, one of
+                :data:`kyccentral.PURPOSES`. Without one, your account's default
+                applies. ``"other"`` needs ``purpose_text``.
+            purpose_text: Your own words when ``purpose`` is ``"other"``, up to
+                300 characters.
+        """
         return self._get(
             "/news/screen-company",
-            params={"company_number": _seg(company_number, "company_number")},
+            params={
+                "company_number": _seg(company_number, "company_number"),
+                **_purpose_params(purpose, purpose_text),
+            },
         )
 
     def screen_entities(
@@ -351,19 +554,51 @@ class News(SyncResource):
 class AsyncNews(AsyncResource):
     """Awaitable mirror of :class:`News`."""
 
-    async def search_names(self, names: Sequence[str]) -> JSON:
+    async def search_names(
+        self,
+        names: Sequence[str],
+        *,
+        company_number: str | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
         """Search adverse media for a batch of names."""
-        return await self._post("/news/search-names", json=_names_body(names))
+        return await self._post(
+            "/news/search-names",
+            json=_names_body(names),
+            params=_lookup_params(company_number, purpose, purpose_text),
+        )
 
-    async def search_entities(self, entities: Iterable[Mapping[str, Any]]) -> JSON:
+    async def search_entities(
+        self,
+        entities: Iterable[Mapping[str, Any]],
+        *,
+        wait_seconds: float | None = None,
+        company_number: str | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
         """Search adverse media for entities that each have several known names."""
-        return await self._post("/news/search-entities", json=_entities_body(entities))
+        return await self._post(
+            "/news/search-entities",
+            json=_entities_body(entities, wait_seconds),
+            params=_lookup_params(company_number, purpose, purpose_text),
+        )
 
-    async def screen_company(self, company_number: str) -> JSON:
+    async def screen_company(
+        self,
+        company_number: str,
+        *,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
         """Search adverse media for a company and its officers and PSCs."""
         return await self._get(
             "/news/screen-company",
-            params={"company_number": _seg(company_number, "company_number")},
+            params={
+                "company_number": _seg(company_number, "company_number"),
+                **_purpose_params(purpose, purpose_text),
+            },
         )
 
     async def screen_entities(
@@ -408,17 +643,60 @@ class OffshoreLeaks(SyncResource):
         """Whether the Offshore Leaks dataset is available."""
         return self._get("/offshore-leaks/status")
 
-    def screen_names(self, names: Sequence[str]) -> JSON:
-        """Screen up to 500 names against the leaks datasets."""
+    def screen_names(
+        self,
+        names: Sequence[str],
+        *,
+        company_number: str | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
+        """Screen up to 500 names against the leaks datasets. **Requires an API key.**
+
+        Can answer 403 with code ``people_screening_off`` when person screening is
+        switched off for the account.
+
+        Args:
+            names: One to 500 names.
+            company_number: The company the lookup is about, recorded on the check.
+            purpose: Why individuals are being screened, one of
+                :data:`kyccentral.PURPOSES`. Without one, your account's default
+                applies. ``"other"`` needs ``purpose_text``.
+            purpose_text: Your own words when ``purpose`` is ``"other"``, up to
+                300 characters.
+        """
         return self._post(
-            "/offshore-leaks/screen-names", json=_names_body(names, limit=MAX_SCREEN_NAMES)
+            "/offshore-leaks/screen-names",
+            json=_names_body(names, limit=MAX_SCREEN_NAMES),
+            params=_lookup_params(company_number, purpose, purpose_text),
         )
 
-    def screen_company(self, company_number: str) -> JSON:
-        """Screen a company and its officers and PSCs against the leaks datasets."""
+    def screen_company(
+        self,
+        company_number: str,
+        *,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
+        """Screen a company and its officers and PSCs against the leaks datasets.
+
+        **Requires an API key.** Company-mode results report
+        ``people_not_screened``, the number of people left out.
+
+        Args:
+            company_number: Companies House number to screen.
+            purpose: Why individuals are being screened, one of
+                :data:`kyccentral.PURPOSES`. Without one, your account's default
+                applies. ``"other"`` needs ``purpose_text``.
+            purpose_text: Your own words when ``purpose`` is ``"other"``, up to
+                300 characters.
+        """
         return self._get(
             "/offshore-leaks/screen-company",
-            params={"company_number": _seg(company_number, "company_number")},
+            params={
+                "company_number": _seg(company_number, "company_number"),
+                **_purpose_params(purpose, purpose_text),
+            },
         )
 
     def node(
@@ -427,17 +705,33 @@ class OffshoreLeaks(SyncResource):
         *,
         name: str | None = None,
         node_type: str | None = None,
+        company_number: str | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
     ) -> JSON:
         """Fetch one leaks node — an entity, officer, intermediary or address.
+
+        **Requires an API key.** Can answer 403 with code ``people_screening_off``
+        when person screening is switched off for the account.
 
         Args:
             node_id: ICIJ node id, as returned on a screening match.
             name: Expected name, used to disambiguate when the id is ambiguous.
             node_type: Expected node type, used the same way.
+            company_number: The company the lookup is about, recorded on the check.
+            purpose: Why individuals are being screened, one of
+                :data:`kyccentral.PURPOSES`. Without one, your account's default
+                applies. ``"other"`` needs ``purpose_text``.
+            purpose_text: Your own words when ``purpose`` is ``"other"``, up to
+                300 characters.
         """
         return self._get(
             f"/offshore-leaks/node/{_seg(node_id, 'node_id')}",
-            params={"name": name, "node_type": node_type},
+            params={
+                "name": name,
+                "node_type": node_type,
+                **_lookup_params(company_number, purpose, purpose_text),
+            },
         )
 
 
@@ -448,17 +742,35 @@ class AsyncOffshoreLeaks(AsyncResource):
         """Whether the Offshore Leaks dataset is available."""
         return await self._get("/offshore-leaks/status")
 
-    async def screen_names(self, names: Sequence[str]) -> JSON:
+    async def screen_names(
+        self,
+        names: Sequence[str],
+        *,
+        company_number: str | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
         """Screen up to 500 names against the leaks datasets."""
         return await self._post(
-            "/offshore-leaks/screen-names", json=_names_body(names, limit=MAX_SCREEN_NAMES)
+            "/offshore-leaks/screen-names",
+            json=_names_body(names, limit=MAX_SCREEN_NAMES),
+            params=_lookup_params(company_number, purpose, purpose_text),
         )
 
-    async def screen_company(self, company_number: str) -> JSON:
+    async def screen_company(
+        self,
+        company_number: str,
+        *,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
         """Screen a company and its officers and PSCs against the leaks datasets."""
         return await self._get(
             "/offshore-leaks/screen-company",
-            params={"company_number": _seg(company_number, "company_number")},
+            params={
+                "company_number": _seg(company_number, "company_number"),
+                **_purpose_params(purpose, purpose_text),
+            },
         )
 
     async def node(
@@ -467,11 +779,18 @@ class AsyncOffshoreLeaks(AsyncResource):
         *,
         name: str | None = None,
         node_type: str | None = None,
+        company_number: str | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
     ) -> JSON:
         """Fetch one leaks node."""
         return await self._get(
             f"/offshore-leaks/node/{_seg(node_id, 'node_id')}",
-            params={"name": name, "node_type": node_type},
+            params={
+                "name": name,
+                "node_type": node_type,
+                **_lookup_params(company_number, purpose, purpose_text),
+            },
         )
 
 

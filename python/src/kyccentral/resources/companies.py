@@ -10,6 +10,7 @@ from .._transport import (
     SyncResource,
     _charge_key,
     _overseas_link_params,
+    _purpose_params,
     _seg,
 )
 
@@ -185,9 +186,33 @@ class Companies(SyncResource):
         """How many corporate layers sit between the company and a real person."""
         return self._get(f"/companies/{_seg(company_number, 'company_number')}/psc-chain-depth")
 
-    def psc_chain_tree(self, company_number: str) -> JSON:
-        """The full ownership chain as a tree, resolving corporate PSCs upwards."""
-        return self._get(f"/companies/{_seg(company_number, 'company_number')}/psc-chain-tree")
+    def psc_chain_tree(
+        self,
+        company_number: str,
+        *,
+        confirmed_overseas_entity_links: Sequence[str] | None = None,
+        dismissed_overseas_entity_links: Sequence[str] | None = None,
+    ) -> JSON:
+        """The full ownership chain as a tree, resolving corporate PSCs upwards.
+
+        **Requires a Professional plan.** A non-UK corporate PSC is a terminal leaf
+        unless it is linked to its Register of Overseas Entities registration, in
+        which case the tree continues through that entity's beneficial owners.
+
+        Args:
+            company_number: Companies House number.
+            confirmed_overseas_entity_links: Analyst-confirmed links between an
+                overseas corporate owner and its Register of Overseas Entities
+                registration, each ``"<owner name>||<OE number>"``.
+            dismissed_overseas_entity_links: Overseas-entity candidates you have
+                rejected for an owner, each ``"<owner name>||<OE number>"``.
+        """
+        return self._get(
+            f"/companies/{_seg(company_number, 'company_number')}/psc-chain-tree",
+            params=_overseas_link_params(
+                confirmed_overseas_entity_links, dismissed_overseas_entity_links
+            ),
+        )
 
     def charges(self, company_number: str) -> JSON:
         """Registered charges (secured debt) against the company."""
@@ -255,15 +280,58 @@ class Companies(SyncResource):
         """Insolvency cases. Returns an empty payload when there are none."""
         return self._get(f"/companies/{_seg(company_number, 'company_number')}/insolvency")
 
-    def disqualifications(self, company_number: str) -> JSON:
-        """Disqualified-director records across the company's officers."""
-        return self._get(f"/companies/{_seg(company_number, 'company_number')}/disqualifications")
+    def disqualifications(
+        self,
+        company_number: str,
+        *,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
+        """Disqualified-director records across the company's officers.
 
-    def officer_disqualification(self, company_number: str, officer_id: str) -> JSON:
-        """Disqualification record for one officer of this company."""
+        A person-screening route: it can answer 403 with code
+        ``people_screening_off`` when person screening is switched off for the
+        account.
+
+        Args:
+            company_number: Companies House number.
+            purpose: Why individuals are being screened, one of
+                :data:`kyccentral.PURPOSES`. Without one, your account's default
+                applies. ``"other"`` needs ``purpose_text``.
+            purpose_text: Your own words when ``purpose`` is ``"other"``, up to
+                300 characters.
+        """
+        return self._get(
+            f"/companies/{_seg(company_number, 'company_number')}/disqualifications",
+            params=_purpose_params(purpose, purpose_text),
+        )
+
+    def officer_disqualification(
+        self,
+        company_number: str,
+        officer_id: str,
+        *,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
+        """Disqualification record for one officer of this company.
+
+        A person-screening route: it can answer 403 with code
+        ``people_screening_off`` when person screening is switched off.
+
+        Args:
+            company_number: Companies House number.
+            officer_id: The officer's id, as returned by :meth:`officers`.
+            purpose: Why individuals are being screened, one of
+                :data:`kyccentral.PURPOSES`. Without one, your account's default
+                applies. ``"other"`` needs ``purpose_text``.
+            purpose_text: Your own words when ``purpose`` is ``"other"``, up to
+                300 characters.
+        """
         return self._get(
             f"/companies/{_seg(company_number, 'company_number')}"
-            f"/officers/{_seg(officer_id, 'officer_id')}/disqualification"
+            f"/officers/{_seg(officer_id, 'officer_id')}/disqualification",
+            params=_purpose_params(purpose, purpose_text),
         )
 
     def officer_appointments(
@@ -448,10 +516,19 @@ class AsyncCompanies(AsyncResource):
             f"/companies/{_seg(company_number, 'company_number')}/psc-chain-depth"
         )
 
-    async def psc_chain_tree(self, company_number: str) -> JSON:
+    async def psc_chain_tree(
+        self,
+        company_number: str,
+        *,
+        confirmed_overseas_entity_links: Sequence[str] | None = None,
+        dismissed_overseas_entity_links: Sequence[str] | None = None,
+    ) -> JSON:
         """The full ownership chain as a tree."""
         return await self._get(
-            f"/companies/{_seg(company_number, 'company_number')}/psc-chain-tree"
+            f"/companies/{_seg(company_number, 'company_number')}/psc-chain-tree",
+            params=_overseas_link_params(
+                confirmed_overseas_entity_links, dismissed_overseas_entity_links
+            ),
         )
 
     async def charges(self, company_number: str) -> JSON:
@@ -496,17 +573,32 @@ class AsyncCompanies(AsyncResource):
         """Insolvency cases. Returns an empty payload when there are none."""
         return await self._get(f"/companies/{_seg(company_number, 'company_number')}/insolvency")
 
-    async def disqualifications(self, company_number: str) -> JSON:
+    async def disqualifications(
+        self,
+        company_number: str,
+        *,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
         """Disqualified-director records across the company's officers."""
         return await self._get(
-            f"/companies/{_seg(company_number, 'company_number')}/disqualifications"
+            f"/companies/{_seg(company_number, 'company_number')}/disqualifications",
+            params=_purpose_params(purpose, purpose_text),
         )
 
-    async def officer_disqualification(self, company_number: str, officer_id: str) -> JSON:
+    async def officer_disqualification(
+        self,
+        company_number: str,
+        officer_id: str,
+        *,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
         """Disqualification record for one officer of this company."""
         return await self._get(
             f"/companies/{_seg(company_number, 'company_number')}"
-            f"/officers/{_seg(officer_id, 'officer_id')}/disqualification"
+            f"/officers/{_seg(officer_id, 'officer_id')}/disqualification",
+            params=_purpose_params(purpose, purpose_text),
         )
 
     async def officer_appointments(

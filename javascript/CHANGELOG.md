@@ -28,6 +28,22 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `kyc.assess` options `fresh`, `sectorRegistries`, `listedOverseasEntities`,
+  `notListedOverseasEntities`, `confirmedOverseasEntityLinks`,
+  `dismissedOverseasEntityLinks`, `purpose` and `purposeText`; each is sent only when set.
+- `confirmedOverseasEntityLinks` / `dismissedOverseasEntityLinks` on
+  `companies.pscChainTree`.
+- `purpose` / `purposeText` on `sanctions.screen`, `sanctions.entities`,
+  `sanctions.screenNames`, `news.searchNames`, `news.searchEntities`, `news.screenCompany`,
+  `offshoreLeaks.screenNames`, `offshoreLeaks.screenCompany`, `offshoreLeaks.node`,
+  `companies.disqualifications` and `companies.officerDisqualification` (query), and on
+  `analysis.company` and `reports.data` (body).
+- `companyNumber` (the company the lookup is about, a query parameter even on POST) on
+  `sanctions.screen`, `sanctions.entities`, `sanctions.screenNames`, `news.searchNames`,
+  `news.searchEntities`, `offshoreLeaks.screenNames` and `offshoreLeaks.node`.
+- `news.searchEntities`: optional `group` (`company` or `people`) and `sources` on each
+  entity, and `waitSeconds` (1 to 30). With `waitSeconds` the response has `status` of
+  `done` or `pending`; finish a pending one with `news.searchEntitiesResult`.
 - `companies.chargeFilings` and `companies.parentRegisters` (Professional;
   `confirmedOverseasEntityLinks` / `dismissedOverseasEntityLinks`).
 - `sanctions.screenCompany` (needs a key; the response has `people_not_screened`).
@@ -40,6 +56,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Breaking default change:** the API no longer checks FCA by default in `kyc.assess`.
+  It needs `confirmedFcaFrn` or `'fca'` in `sectorRegistries`. `fcaNotApplicable` means
+  "do not check FCA".
+- `confirmedMediaUrls` and `dismissedMediaUrls` also accept an adverse-media article key.
+- `companies.pscChainTree`, `sanctions.screen`, `sanctions.entities` and
+  `sanctions.screenNames` now take options for the new parameters below.
 - Docs for `reports.data` and `analysis.company` now name `context.adverse_media_review`;
   the old `context.adverse_media` key is silently ignored by the API.
 

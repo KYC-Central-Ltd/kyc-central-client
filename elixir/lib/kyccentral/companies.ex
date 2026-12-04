@@ -118,10 +118,31 @@ defmodule KYCCentral.Companies do
     company_path(client, company_number, "/psc-chain-depth")
   end
 
-  @doc "The full ownership chain as a tree, resolving corporate PSCs upwards."
-  @spec psc_chain_tree(KYCCentral.t(), String.t()) :: result()
-  def psc_chain_tree(client, company_number) do
-    company_path(client, company_number, "/psc-chain-tree")
+  @doc """
+  The full ownership chain as a tree, resolving corporate PSCs upwards.
+  **Professional plan.**
+
+  ## Options
+
+    * `:confirmed_overseas_entity_links` — analyst-confirmed links between an overseas
+      corporate party and its Register of Overseas Entities registration, each
+      formatted `"<party name>||<OE number>"`. The tree then continues through that
+      entity's beneficial owners. Sent as repeated `confirmed_overseas_entity_link`
+      keys.
+    * `:dismissed_overseas_entity_links` — overseas-entity candidates the caller has
+      rejected, in the same format. Sent as repeated `dismissed_overseas_entity_link`
+      keys.
+  """
+  @spec psc_chain_tree(KYCCentral.t(), String.t(), keyword()) :: result()
+  def psc_chain_tree(client, company_number, opts \\ []) do
+    with {:ok, number} <- segment(company_number, "company_number") do
+      params = [
+        confirmed_overseas_entity_link: opts[:confirmed_overseas_entity_links],
+        dismissed_overseas_entity_link: opts[:dismissed_overseas_entity_links]
+      ]
+
+      Transport.request(client, :get, "/companies/#{number}/psc-chain-tree", params: params)
+    end
   end
 
   @doc """
@@ -193,21 +214,45 @@ defmodule KYCCentral.Companies do
   @spec insolvency(KYCCentral.t(), String.t()) :: result()
   def insolvency(client, company_number), do: company_path(client, company_number, "/insolvency")
 
-  @doc "Disqualified-director records across the company's officers."
-  @spec disqualifications(KYCCentral.t(), String.t()) :: result()
-  def disqualifications(client, company_number) do
-    company_path(client, company_number, "/disqualifications")
+  @doc """
+  Disqualified-director records across the company's officers.
+
+  ## Options
+
+    * `:purpose` — why individuals are being screened, one of `KYCCentral.purposes/0`.
+      Without one the account's default applies; `"other"` needs `:purpose_text`
+      (300 characters at most). Not validated client-side: a bad value gets a 422
+      with code `invalid_purpose`.
+    * `:purpose_text` — your own words when the purpose is `"other"`.
+
+  Person screening can be switched off for the account, in which case this answers
+  403 with `%{"detail" => %{"code" => "people_screening_off", ...}}` on the error's
+  `:body`.
+  """
+  @spec disqualifications(KYCCentral.t(), String.t(), keyword()) :: result()
+  def disqualifications(client, company_number, opts \\ []) do
+    with {:ok, number} <- segment(company_number, "company_number") do
+      Transport.request(client, :get, "/companies/#{number}/disqualifications",
+        params: purpose_params(opts)
+      )
+    end
   end
 
-  @doc "Disqualification record for one officer of this company."
-  @spec officer_disqualification(KYCCentral.t(), String.t(), String.t()) :: result()
-  def officer_disqualification(client, company_number, officer_id) do
+  @doc """
+  Disqualification record for one officer of this company.
+
+  Takes the same `:purpose` and `:purpose_text` options, and can answer 403
+  `people_screening_off`, as `disqualifications/3`.
+  """
+  @spec officer_disqualification(KYCCentral.t(), String.t(), String.t(), keyword()) :: result()
+  def officer_disqualification(client, company_number, officer_id, opts \\ []) do
     with {:ok, number} <- segment(company_number, "company_number"),
          {:ok, officer} <- segment(officer_id, "officer_id") do
       Transport.request(
         client,
         :get,
-        "/companies/#{number}/officers/#{officer}/disqualification"
+        "/companies/#{number}/officers/#{officer}/disqualification",
+        params: purpose_params(opts)
       )
     end
   end
@@ -303,6 +348,8 @@ defmodule KYCCentral.Companies do
       Transport.request(client, :get, "/companies/#{number}#{suffix}")
     end
   end
+
+  defp purpose_params(opts), do: [purpose: opts[:purpose], purpose_text: opts[:purpose_text]]
 
   defp page_params(q, opts) do
     [q: q, items_per_page: opts[:items_per_page], start_index: opts[:start_index]]

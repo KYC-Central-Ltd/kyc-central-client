@@ -35,9 +35,31 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `ValueError`) and the new `client.sector_registries.variant_search()` namespace
   (`gambling`, `hmrc_mlr`, `sra`, `cqc`; anything else raises `ValueError`). Each has an
   `Async` twin.
+- `kyc.assess()` takes `fresh`, `sector_registries`, `listed_overseas_entities`,
+  `not_listed_overseas_entities`, `confirmed_overseas_entity_links`,
+  `dismissed_overseas_entity_links`, `purpose` and `purpose_text`.
+- `companies.psc_chain_tree()` takes `confirmed_overseas_entity_links` and
+  `dismissed_overseas_entity_links`.
+- `purpose` and `purpose_text` on `sanctions.screen`, `entities` and `screen_names`;
+  `news.search_names`, `search_entities` and `screen_company`;
+  `offshore_leaks.screen_names`, `screen_company` and `node`;
+  `companies.disqualifications` and `officer_disqualification`; and, as body fields,
+  `analysis.company` and `reports.data`.
+- Optional `company_number` (a query parameter, also on POST methods) on `sanctions.screen`,
+  `entities` and `screen_names`; `news.search_names` and `search_entities`; and
+  `offshore_leaks.screen_names` and `node`.
+- `news.search_entities()` entities may carry `group` (`"company"` or `"people"`) and
+  `sources`, and the call takes `wait_seconds` (1 to 30). With it the response has a
+  `status` of `done` or `pending`; finish a pending one with
+  `news.search_entities_result(search_id)`. Bad values raise `ValueError`.
 - `kyccentral.PURPOSES`: the values accepted for `purpose` on screening calls.
 
 ### Changed
+
+- **Behaviour change in the API:** `kyc.assess()` no longer checks the FCA register by
+  default. It needs `confirmed_fca_frn` or `"fca"` in `sector_registries`;
+  `fca_not_applicable=True` now means "do not check FCA". `confirmed_media_urls` and
+  `dismissed_media_urls` also accept an article key.
 
 - Docs for `analysis.company()` and `reports.data()` now name `context.adverse_media_review`;
   the old `context.adverse_media` key is silently ignored. The `reports.data()` default

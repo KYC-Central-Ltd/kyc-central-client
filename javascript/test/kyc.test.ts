@@ -48,6 +48,34 @@ describe('assess', () => {
     expect(assessment.raw.vat_summary).toEqual({ registered: true });
   });
 
+  it('sends every new assess parameter on the wire', async () => {
+    const fetch = mockFetch([jsonResponse(assessmentPayload())]);
+    const client = new KYCCentral({ apiKey: 'k', baseUrl: BASE_URL, fetch });
+    await client.kyc.assess('00445790', {
+      fresh: true,
+      sectorRegistries: ['fca', 'gambling'],
+      listedOverseasEntities: ['OE1'],
+      notListedOverseasEntities: ['OE2'],
+      confirmedOverseasEntityLinks: ['a||OE1'],
+      dismissedOverseasEntityLinks: ['b||OE2'],
+      purpose: 'other',
+      purposeText: 'why',
+    });
+    expect(new URL(fetch.mock.calls[0]![0]).search).toBe(
+      '?company_number=00445790&fresh=true&sector_registry=fca&sector_registry=gambling' +
+        '&listed_overseas_entity=OE1&not_listed_overseas_entity=OE2' +
+        '&confirmed_overseas_entity_link=a%7C%7COE1&dismissed_overseas_entity_link=b%7C%7COE2' +
+        '&purpose=other&purpose_text=why',
+    );
+  });
+
+  it('sends none of the new assess parameters by default', async () => {
+    const fetch = mockFetch([jsonResponse(assessmentPayload())]);
+    const client = new KYCCentral({ apiKey: 'k', baseUrl: BASE_URL, fetch });
+    await client.kyc.assess('00445790', { fresh: false });
+    expect(new URL(fetch.mock.calls[0]![0]).search).toBe('?company_number=00445790');
+  });
+
   it('exposes helpers over the flags', async () => {
     const client = clientWith([jsonResponse(assessmentPayload())]);
     const assessment = await client.kyc.assess('00445790');

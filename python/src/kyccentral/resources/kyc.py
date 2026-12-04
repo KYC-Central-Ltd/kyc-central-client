@@ -19,7 +19,13 @@ import time
 from collections.abc import Sequence
 from typing import Any
 
-from .._transport import AsyncResource, SyncResource, _seg
+from .._transport import (
+    AsyncResource,
+    SyncResource,
+    _overseas_link_params,
+    _purpose_params,
+    _seg,
+)
 from ..errors import JobFailedError, JobTimeoutError
 from ..models import Assessment
 
@@ -33,9 +39,15 @@ DEFAULT_POLL_TIMEOUT = 180.0
 _QUEUED_STATUSES = frozenset({"queued", "running"})
 
 
+def _repeated(values: Sequence[str] | None) -> list[str] | None:
+    """A repeatable query parameter: unset or empty sends nothing."""
+    return list(values) if values else None
+
+
 def _assess_params(
     company_number: str | None,
     q: str | None,
+    *,
     rule_set_id: str | None,
     rule_code: str | None,
     confirmed_media_urls: Sequence[str] | None,
@@ -44,8 +56,16 @@ def _assess_params(
     dismissed_media_urls: Sequence[str] | None,
     dismissed_leak_ids: Sequence[str] | None,
     confirmed_officer_company_links: Sequence[str] | None,
+    confirmed_overseas_entity_links: Sequence[str] | None,
+    dismissed_overseas_entity_links: Sequence[str] | None,
+    listed_overseas_entities: Sequence[str] | None,
+    not_listed_overseas_entities: Sequence[str] | None,
+    sector_registries: Sequence[str] | None,
     confirmed_fca_frn: str | None,
     fca_not_applicable: bool,
+    fresh: bool,
+    purpose: str | None,
+    purpose_text: str | None,
 ) -> JSON:
     if not company_number and not q:
         raise ValueError("Provide either company_number or q.")
@@ -56,18 +76,20 @@ def _assess_params(
         "q": q,
         "rule_set_id": rule_set_id,
         "rule_code": rule_code,
-        "confirmed_media_url": list(confirmed_media_urls) if confirmed_media_urls else None,
-        "dismissed_media_url": list(dismissed_media_urls) if dismissed_media_urls else None,
-        "confirmed_leak_id": list(confirmed_leak_ids) if confirmed_leak_ids else None,
-        "dismissed_leak_id": list(dismissed_leak_ids) if dismissed_leak_ids else None,
-        "confirmed_psc_shareholder_link": (
-            list(confirmed_psc_shareholder_links) if confirmed_psc_shareholder_links else None
-        ),
-        "confirmed_officer_company_link": (
-            list(confirmed_officer_company_links) if confirmed_officer_company_links else None
-        ),
+        "confirmed_media_url": _repeated(confirmed_media_urls),
+        "dismissed_media_url": _repeated(dismissed_media_urls),
+        "confirmed_leak_id": _repeated(confirmed_leak_ids),
+        "dismissed_leak_id": _repeated(dismissed_leak_ids),
+        "confirmed_psc_shareholder_link": _repeated(confirmed_psc_shareholder_links),
+        "confirmed_officer_company_link": _repeated(confirmed_officer_company_links),
+        **_overseas_link_params(confirmed_overseas_entity_links, dismissed_overseas_entity_links),
+        "listed_overseas_entity": _repeated(listed_overseas_entities),
+        "not_listed_overseas_entity": _repeated(not_listed_overseas_entities),
+        "sector_registry": _repeated(sector_registries),
         "confirmed_fca_frn": confirmed_fca_frn,
         "fca_not_applicable": True if fca_not_applicable else None,
+        "fresh": True if fresh else None,
+        **_purpose_params(purpose, purpose_text),
     }
 
 
@@ -154,8 +176,16 @@ class Kyc(SyncResource):
         dismissed_leak_ids: Sequence[str] | None = None,
         confirmed_psc_shareholder_links: Sequence[str] | None = None,
         confirmed_officer_company_links: Sequence[str] | None = None,
+        confirmed_overseas_entity_links: Sequence[str] | None = None,
+        dismissed_overseas_entity_links: Sequence[str] | None = None,
+        listed_overseas_entities: Sequence[str] | None = None,
+        not_listed_overseas_entities: Sequence[str] | None = None,
+        sector_registries: Sequence[str] | None = None,
         confirmed_fca_frn: str | None = None,
         fca_not_applicable: bool = False,
+        fresh: bool = False,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
         wait: bool = True,
         poll_interval: float = DEFAULT_POLL_INTERVAL,
         poll_timeout: float = DEFAULT_POLL_TIMEOUT,
@@ -172,13 +202,13 @@ class Kyc(SyncResource):
                 Call ``client.rule_sets.list()`` for the available sets.
             rule_code: Run a single rule instead of a whole set, e.g.
                 ``"ACCOUNTS_OVERDUE"``. Overrides ``rule_set_id``.
-            confirmed_media_urls: Adverse-media article URLs an analyst has reviewed
-                and confirmed as genuine. Recorded and passed to the AI analysis.
-                Does not change severity: adverse-media flags always stay at
-                low-severity ``ADVERSE_MEDIA_UNCONFIRMED``.
-            dismissed_media_urls: Adverse-media article URLs an analyst has
-                confirmed as not relevant. Drops ``ADVERSE_MEDIA_UNCONFIRMED`` for
-                those articles.
+            confirmed_media_urls: Adverse-media article keys (an ``article_key``, or
+                a legacy article URL) an analyst has reviewed and confirmed as genuine.
+                Recorded and passed to the AI analysis. Does not change severity:
+                adverse-media flags always stay at low-severity ``ADVERSE_MEDIA_UNCONFIRMED``.
+            dismissed_media_urls: Adverse-media article keys (an ``article_key``, or
+                a legacy article URL) an analyst has confirmed as not relevant.
+                Drops ``ADVERSE_MEDIA_UNCONFIRMED`` for those articles.
             confirmed_leak_ids: ICIJ Offshore Leaks match ids an analyst has
                 confirmed as genuine. Raises ``OFFSHORE_LEAKS_HIT`` for those
                 matches in place of the low-severity ``OFFSHORE_LEAKS_UNCONFIRMED``.
@@ -192,10 +222,40 @@ class Kyc(SyncResource):
                 corporate officer and the registered company it is, each formatted
                 ``"<officer name>||<company number>"``.
                 ``companies.officer_company_matches`` suggests candidates.
+            confirmed_overseas_entity_links: Analyst-confirmed links between an
+                overseas corporate party (PSC, officer, shareholder or charge
+                holder) and its Register of Overseas Entities registration, each
+                ``"<party name>||<OE number>"``.
+            dismissed_overseas_entity_links: Overseas-entity candidates the caller
+                has rejected for a party, each ``"<party name>||<OE number>"``. A
+                dismissed candidate is never linked automatically.
+            listed_overseas_entities: Linked overseas entities (OE numbers) you have
+                marked as listed. Overrides the GLEIF check: suppresses
+                ``OE_NO_BENEFICIAL_OWNER_IDENTIFIED`` and lets a PSC chain ending
+                there count as a listed group.
+            not_listed_overseas_entities: Linked overseas entities (OE numbers) you
+                have marked as not listed, overriding the GLEIF check.
+            sector_registries: Sector registries to check, any of ``"fca"``,
+                ``"gambling"``, ``"hmrc_mlr"``, ``"sra"`` and ``"cqc"`` (passed
+                through, not validated here). Only listed registries are checked.
+                Without any, the FCA register is checked only when
+                ``confirmed_fca_frn`` is given.
             confirmed_fca_frn: An analyst-confirmed FCA firm reference number
-                (FRN) for this company. At most 10 characters.
-            fca_not_applicable: The analyst has marked this company as not
-                FCA-regulated. Wins over ``confirmed_fca_frn`` when both are set.
+                (FRN) for this company. At most 10 characters. Ignored when
+                ``sector_registries`` is given without ``"fca"``. FCA is **not**
+                checked by default: it needs this or ``"fca"`` in
+                ``sector_registries``.
+            fca_not_applicable: Do not check the FCA register. Ignored when
+                ``sector_registries`` includes ``"fca"``.
+            fresh: Skip the result cache and run the assessment again. Rate limits
+                apply as usual, and on the free plan it uses one of the month's
+                assessments once it completes. Without it, a cached result comes
+                back with ``cached`` true and its original ``checked_at``.
+            purpose: Why individuals are being screened, one of
+                :data:`kyccentral.PURPOSES`. Without one, your account's default
+                applies. ``"other"`` needs ``purpose_text``.
+            purpose_text: Your own words when ``purpose`` is ``"other"``, up to
+                300 characters.
             wait: When True (the default), poll a queued assessment to completion
                 and return the finished result. When False, return the raw
                 ``{"job_id": ..., "status": "queued"}`` envelope immediately if
@@ -222,16 +282,24 @@ class Kyc(SyncResource):
             params=_assess_params(
                 company_number,
                 q,
-                rule_set_id,
-                rule_code,
-                confirmed_media_urls,
-                confirmed_leak_ids,
-                confirmed_psc_shareholder_links,
-                dismissed_media_urls,
-                dismissed_leak_ids,
-                confirmed_officer_company_links,
-                confirmed_fca_frn,
-                fca_not_applicable,
+                rule_set_id=rule_set_id,
+                rule_code=rule_code,
+                confirmed_media_urls=confirmed_media_urls,
+                confirmed_leak_ids=confirmed_leak_ids,
+                confirmed_psc_shareholder_links=confirmed_psc_shareholder_links,
+                dismissed_media_urls=dismissed_media_urls,
+                dismissed_leak_ids=dismissed_leak_ids,
+                confirmed_officer_company_links=confirmed_officer_company_links,
+                confirmed_overseas_entity_links=confirmed_overseas_entity_links,
+                dismissed_overseas_entity_links=dismissed_overseas_entity_links,
+                listed_overseas_entities=listed_overseas_entities,
+                not_listed_overseas_entities=not_listed_overseas_entities,
+                sector_registries=sector_registries,
+                confirmed_fca_frn=confirmed_fca_frn,
+                fca_not_applicable=fca_not_applicable,
+                fresh=fresh,
+                purpose=purpose,
+                purpose_text=purpose_text,
             ),
         )
 
@@ -277,8 +345,16 @@ class AsyncKyc(AsyncResource):
         dismissed_leak_ids: Sequence[str] | None = None,
         confirmed_psc_shareholder_links: Sequence[str] | None = None,
         confirmed_officer_company_links: Sequence[str] | None = None,
+        confirmed_overseas_entity_links: Sequence[str] | None = None,
+        dismissed_overseas_entity_links: Sequence[str] | None = None,
+        listed_overseas_entities: Sequence[str] | None = None,
+        not_listed_overseas_entities: Sequence[str] | None = None,
+        sector_registries: Sequence[str] | None = None,
         confirmed_fca_frn: str | None = None,
         fca_not_applicable: bool = False,
+        fresh: bool = False,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
         wait: bool = True,
         poll_interval: float = DEFAULT_POLL_INTERVAL,
         poll_timeout: float = DEFAULT_POLL_TIMEOUT,
@@ -290,16 +366,24 @@ class AsyncKyc(AsyncResource):
             params=_assess_params(
                 company_number,
                 q,
-                rule_set_id,
-                rule_code,
-                confirmed_media_urls,
-                confirmed_leak_ids,
-                confirmed_psc_shareholder_links,
-                dismissed_media_urls,
-                dismissed_leak_ids,
-                confirmed_officer_company_links,
-                confirmed_fca_frn,
-                fca_not_applicable,
+                rule_set_id=rule_set_id,
+                rule_code=rule_code,
+                confirmed_media_urls=confirmed_media_urls,
+                confirmed_leak_ids=confirmed_leak_ids,
+                confirmed_psc_shareholder_links=confirmed_psc_shareholder_links,
+                dismissed_media_urls=dismissed_media_urls,
+                dismissed_leak_ids=dismissed_leak_ids,
+                confirmed_officer_company_links=confirmed_officer_company_links,
+                confirmed_overseas_entity_links=confirmed_overseas_entity_links,
+                dismissed_overseas_entity_links=dismissed_overseas_entity_links,
+                listed_overseas_entities=listed_overseas_entities,
+                not_listed_overseas_entities=not_listed_overseas_entities,
+                sector_registries=sector_registries,
+                confirmed_fca_frn=confirmed_fca_frn,
+                fca_not_applicable=fca_not_applicable,
+                fresh=fresh,
+                purpose=purpose,
+                purpose_text=purpose_text,
             ),
         )
 

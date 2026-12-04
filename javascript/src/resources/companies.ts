@@ -2,6 +2,7 @@
 
 import { seg, trimChargeKey, type QueryParams, type Transport } from '../transport.js';
 import type { JsonObject } from '../types.js';
+import type { PurposeOptions } from './screening.js';
 
 /** Options accepted by every call: cancellation via an `AbortSignal`. */
 export interface CallOptions {
@@ -157,12 +158,22 @@ export class Companies {
     );
   }
 
-  /** The full ownership chain as a tree, resolving corporate PSCs upwards. */
-  async pscChainTree(companyNumber: string, options: CallOptions = {}): Promise<JsonObject> {
-    return this.transport.get(
-      `/companies/${seg(companyNumber, 'companyNumber')}/psc-chain-tree`,
-      options,
-    );
+  /**
+   * The full ownership chain as a tree, resolving corporate PSCs upwards. Confirm or
+   * dismiss overseas-entity links with `confirmedOverseasEntityLinks` /
+   * `dismissedOverseasEntityLinks`, each `"<party name>||<OE number>"`.
+   */
+  async pscChainTree(
+    companyNumber: string,
+    options: ParentRegistersOptions = {},
+  ): Promise<JsonObject> {
+    return this.transport.get(`/companies/${seg(companyNumber, 'companyNumber')}/psc-chain-tree`, {
+      params: {
+        confirmed_overseas_entity_link: options.confirmedOverseasEntityLinks,
+        dismissed_overseas_entity_link: options.dismissedOverseasEntityLinks,
+      },
+      signal: options.signal,
+    });
   }
 
   /** Registered charges (secured debt) against the company. */
@@ -211,10 +222,16 @@ export class Companies {
   }
 
   /** Disqualified-director records across the company's officers. */
-  async disqualifications(companyNumber: string, options: CallOptions = {}): Promise<JsonObject> {
+  async disqualifications(
+    companyNumber: string,
+    options: PurposeOptions = {},
+  ): Promise<JsonObject> {
     return this.transport.get(
       `/companies/${seg(companyNumber, 'companyNumber')}/disqualifications`,
-      options,
+      {
+        params: { purpose: options.purpose, purpose_text: options.purposeText },
+        signal: options.signal,
+      },
     );
   }
 
@@ -222,11 +239,14 @@ export class Companies {
   async officerDisqualification(
     companyNumber: string,
     officerId: string,
-    options: CallOptions = {},
+    options: PurposeOptions = {},
   ): Promise<JsonObject> {
     return this.transport.get(
       `/companies/${seg(companyNumber, 'companyNumber')}/officers/${seg(officerId, 'officerId')}/disqualification`,
-      options,
+      {
+        params: { purpose: options.purpose, purpose_text: options.purposeText },
+        signal: options.signal,
+      },
     );
   }
 

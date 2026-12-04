@@ -116,6 +116,43 @@ defmodule KYCCentral.KYCTest do
       assert Stub.query_values(agent, "fca_not_applicable") == ["true"]
     end
 
+    test "sends every new assess option with the exact wire query" do
+      {client, agent} = Stub.client([Stub.json(Stub.assessment_payload())])
+
+      assert {:ok, _} =
+               KYCCentral.KYC.assess(client, "00445790",
+                 fresh: true,
+                 sector_registries: ["fca", "gambling"],
+                 listed_overseas_entities: ["OE000001"],
+                 not_listed_overseas_entities: ["OE000002", "OE000003"],
+                 confirmed_overseas_entity_links: ["Acme||OE000001"],
+                 dismissed_overseas_entity_links: ["Beta||OE000009"],
+                 purpose: "other",
+                 purpose_text: "ad hoc"
+               )
+
+      assert Stub.query(agent) == [
+               {"company_number", "00445790"},
+               {"fresh", "true"},
+               {"sector_registry", "fca"},
+               {"sector_registry", "gambling"},
+               {"listed_overseas_entity", "OE000001"},
+               {"not_listed_overseas_entity", "OE000002"},
+               {"not_listed_overseas_entity", "OE000003"},
+               {"confirmed_overseas_entity_link", "Acme||OE000001"},
+               {"dismissed_overseas_entity_link", "Beta||OE000009"},
+               {"purpose", "other"},
+               {"purpose_text", "ad hoc"}
+             ]
+    end
+
+    test "the new assess options are omitted when unset, and fresh: false is not sent" do
+      {client, agent} = Stub.client([Stub.json(Stub.assessment_payload())])
+
+      assert {:ok, _} = KYCCentral.KYC.assess(client, "00445790", fresh: false)
+      assert Stub.query(agent) == [{"company_number", "00445790"}]
+    end
+
     test "fca_not_applicable is omitted when false or absent" do
       {client, agent} = Stub.client([Stub.json(Stub.assessment_payload())])
 

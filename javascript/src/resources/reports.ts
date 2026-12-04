@@ -3,6 +3,7 @@
 import type { Transport } from '../transport.js';
 import type { JsonObject } from '../types.js';
 import { aiRequest, type AICallOptions } from './analysis.js';
+import type { Purpose } from './screening.js';
 
 export interface ReportDataOptions extends AICallOptions {
   /**
@@ -17,6 +18,10 @@ export interface ReportDataOptions extends AICallOptions {
   ruleSetIds?: string | string[];
   /** Override the AI provider. */
   aiProvider?: string;
+  /** Why individuals are being screened. See `PURPOSES`. Sent in the body only when set. */
+  purpose?: Purpose;
+  /** Required when `purpose` is `other`. At most 300 characters. */
+  purposeText?: string;
   /**
    * The analyst's confirmations. Its `accepted_gaps` (with `accepted_gaps_at`, no
    * more than 24 hours old) lists `sanctions` / `adverse_media` / `offshore_leaks`
@@ -58,6 +63,8 @@ export class Reports {
     if (ruleSetIds !== undefined) body.rule_set_ids = ruleSetIds;
     if (options.aiProvider !== undefined) body.ai_provider = options.aiProvider;
     if (options.context !== undefined) body.context = options.context;
+    if (options.purpose !== undefined) body.purpose = options.purpose;
+    if (options.purposeText !== undefined) body.purpose_text = options.purposeText;
 
     return this.transport.post('/billing/report-data', {
       body,

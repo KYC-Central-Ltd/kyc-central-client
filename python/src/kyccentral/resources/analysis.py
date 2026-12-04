@@ -5,7 +5,13 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from .._transport import AsyncResource, SyncResource, _charge_key, _resolve_ai_timeout
+from .._transport import (
+    AsyncResource,
+    SyncResource,
+    _charge_key,
+    _purpose_params,
+    _resolve_ai_timeout,
+)
 
 __all__ = ["Analysis", "AsyncAnalysis"]
 
@@ -20,6 +26,8 @@ def _company_body(
     provider: str | None,
     sections: Sequence[str] | None,
     context: Mapping[str, Any] | None,
+    purpose: str | None,
+    purpose_text: str | None,
 ) -> JSON:
     body: JSON = {"company_number": company_number}
     if rule_set_id is not None:
@@ -33,6 +41,7 @@ def _company_body(
         body["sections"] = section_list
     if context is not None:
         body["context"] = dict(context)
+    body.update({k: v for k, v in _purpose_params(purpose, purpose_text).items() if v is not None})
     return body
 
 
@@ -79,6 +88,8 @@ class Analysis(SyncResource):
         provider: str | None = None,
         sections: Sequence[str] | None = None,
         context: Mapping[str, Any] | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
         timeout: float | None = None,
     ) -> JSON:
         """Write a narrative risk analysis for one company.
@@ -97,13 +108,20 @@ class Analysis(SyncResource):
                 silently ignored). FCA Register data is not an accepted input:
                 it is for signed-in website sessions only, and API callers get
                 FCA results through ``kyc.assess(confirmed_fca_frn=...)``.
+            purpose: Why individuals are being screened, one of
+                :data:`kyccentral.PURPOSES`. Without one, your account's default
+                applies. ``"other"`` needs ``purpose_text``.
+            purpose_text: Your own words when ``purpose`` is ``"other"``, up to
+                300 characters.
             timeout: Seconds to wait for this call. Defaults to 120, or the
                 client's timeout if that is longer. POSTs are never re-sent after
                 a timeout, so a slow call is not billed twice.
         """
         return self._post(
             "/analysis/company",
-            json=_company_body(company_number, rule_set_id, provider, sections, context),
+            json=_company_body(
+                company_number, rule_set_id, provider, sections, context, purpose, purpose_text
+            ),
             timeout=_resolve_ai_timeout(self._transport.config.timeout, timeout),
         )
 
@@ -208,12 +226,16 @@ class AsyncAnalysis(AsyncResource):
         provider: str | None = None,
         sections: Sequence[str] | None = None,
         context: Mapping[str, Any] | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
         timeout: float | None = None,
     ) -> JSON:
         """Write a narrative risk analysis for one company."""
         return await self._post(
             "/analysis/company",
-            json=_company_body(company_number, rule_set_id, provider, sections, context),
+            json=_company_body(
+                company_number, rule_set_id, provider, sections, context, purpose, purpose_text
+            ),
             timeout=_resolve_ai_timeout(self._transport.config.timeout, timeout),
         )
 

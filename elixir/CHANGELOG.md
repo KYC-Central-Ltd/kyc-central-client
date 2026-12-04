@@ -40,6 +40,33 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `KYCCentral.SectorRegistries.variant_search/3`; `registry` is validated against
   `gambling`, `hmrc_mlr`, `sra`, `cqc`.
 
+### Changed
+
+- **Breaking default change (API):** FCA is no longer checked by `KYC.assess/3` by
+  default. It needs `:confirmed_fca_frn` or `"fca"` in `:sector_registries`.
+  `:fca_not_applicable` now means "do not check FCA".
+- `:confirmed_media_urls` and `:dismissed_media_urls` also accept an article key.
+- `KYC.assess/3` gains `:fresh`, `:sector_registries`, `:listed_overseas_entities`,
+  `:not_listed_overseas_entities`, `:confirmed_overseas_entity_links`,
+  `:dismissed_overseas_entity_links`, `:purpose` and `:purpose_text`.
+- `Companies.psc_chain_tree/3` takes `:confirmed_overseas_entity_links` and
+  `:dismissed_overseas_entity_links`.
+- `:purpose` and `:purpose_text` (see `KYCCentral.purposes/0`) on `Sanctions.screen/3`,
+  `entities/2`, `screen_names/3`, `News.search_names/3`, `search_entities/3`,
+  `screen_company/3`, `OffshoreLeaks.screen_names/3`, `screen_company/3`, `node/3`,
+  `Companies.disqualifications/3` and `officer_disqualification/4` (query), and
+  `Analysis.company/3` and `Reports.data/3` (body). Not validated client-side.
+- `:company_number` (the company the lookup is about) on `Sanctions.screen/3`,
+  `entities/2`, `screen_names/3`, `News.search_names/3`, `search_entities/3`,
+  `OffshoreLeaks.screen_names/3` and `node/3`. For the POST calls it is a query
+  parameter, not a body field.
+- `News.search_entities/3`: entities may carry `:group` (`"company"` or `"people"`) and
+  `:sources`, and `:wait_seconds` (1 to 30) makes the call answer `done` or `pending`;
+  finish a pending search with `News.search_entities_result/2`.
+- New `KYCCentral.purposes/0`.
+- Arities that gained an `opts` argument keep their old arity as a default, so existing
+  calls are unaffected.
+
 ### Fixed
 
 - Docs for `Reports.data/3` and `Analysis.company/3` now name `context.adverse_media_review`;

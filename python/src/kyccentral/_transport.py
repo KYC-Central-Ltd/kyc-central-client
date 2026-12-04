@@ -421,6 +421,22 @@ def _purpose_params(purpose: str | None, purpose_text: str | None) -> dict[str, 
     return {"purpose": purpose, "purpose_text": purpose_text}
 
 
+def _lookup_params(
+    company_number: str | None, purpose: str | None, purpose_text: str | None
+) -> dict[str, Any]:
+    """The optional ``company_number`` / ``purpose`` query parameters of a lookup.
+
+    ``company_number`` here is context ("the company the lookup is about"), a query
+    parameter even on POST methods, never a body field.
+    """
+    return {
+        "company_number": None
+        if company_number is None
+        else _seg(company_number, "company_number"),
+        **_purpose_params(purpose, purpose_text),
+    }
+
+
 def _overseas_link_params(
     confirmed_overseas_entity_links: Sequence[str] | None,
     dismissed_overseas_entity_links: Sequence[str] | None,

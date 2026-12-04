@@ -1,6 +1,6 @@
 /** Screening sources: sanctions, adverse media, offshore leaks, GLEIF. */
 
-import { namesBody, seg, type Transport } from '../transport.js';
+import { namesBody, seg, type QueryParams, type Transport } from '../transport.js';
 import type { JsonObject } from '../types.js';
 import type { CallOptions } from './companies.js';
 
@@ -33,6 +33,21 @@ export interface PurposeOptions extends CallOptions {
   purposeText?: string;
 }
 
+/** Optional `companyNumber`: the company the lookup is about. Sent as a query parameter. */
+export interface CompanyContextOptions extends PurposeOptions {
+  /** The company the lookup is about. */
+  companyNumber?: string;
+}
+
+/** Query parameters shared by the person-screening calls. */
+function contextParams(options: CompanyContextOptions): QueryParams {
+  return {
+    company_number: options.companyNumber,
+    purpose: options.purpose,
+    purpose_text: options.purposeText,
+  };
+}
+
 /** Options for company-mode screening calls. */
 export type ScreenCompanyOptions = PurposeOptions;
 
@@ -43,7 +58,7 @@ export interface ScreenEntitiesOptions extends PurposeOptions {
   dismissedOverseasEntityLinks?: string[];
 }
 
-export interface ScreenOptions extends CallOptions {
+export interface ScreenOptions extends CompanyContextOptions {
   /**
    * Fuzzy-match threshold, an integer from 1 to 100. Overrides the server default;
    * lower values return more, weaker candidates.
@@ -53,7 +68,7 @@ export interface ScreenOptions extends CallOptions {
   vectorThreshold?: number;
 }
 
-export interface EntitiesOptions extends CallOptions {
+export interface EntitiesOptions extends CompanyContextOptions {
   /** Substring filter on entity name. */
   search?: string;
   /** e.g. `"person"` or `"organization"`. */
@@ -71,22 +86,53 @@ export interface SearchEntity {
   /** Yours to choose. Echoed back on results, so use it to join onto your records. */
   key: string;
   names: string[];
+  /** Optional grouping: `"company"` or `"people"`. Any other value is rejected. */
+  group?: 'company' | 'people';
+  /** Optional provenance tags, passed through as given. */
+  sources?: SearchEntitySource[];
 }
 
-export interface NodeOptions extends CallOptions {
+/** A provenance tag on a {@link SearchEntity}. */
+export interface SearchEntitySource {
+  label: string;
+  detail?: string;
+}
+
+const ENTITY_GROUPS = ['company', 'people'] as const;
+
+export interface SearchEntitiesOptions extends CompanyContextOptions {
+  /**
+   * Wait up to this many seconds (1 to 30) for results. The response then has
+   * `status` of `done` or `pending`. When pending it also has `search_id`, partial
+   * `results` and `pending_keys`; finish it with `news.searchEntitiesResult(searchId)`.
+   */
+  waitSeconds?: number;
+}
+
+export interface NodeOptions extends CompanyContextOptions {
   /** Expected name, used to disambiguate when the id is ambiguous. */
   name?: string;
   /** Expected node type, used the same way. */
   nodeType?: string;
 }
 
-function normaliseEntities(entities: readonly SearchEntity[]): { entities: SearchEntity[] } {
+function normaliseEntities(entities: readonly SearchEntity[]): { entities: JsonObject[] } {
   const payload = entities.map((entity) => {
     const key = String(entity?.key ?? '').trim();
     const names = (entity?.names ?? []).map((name) => String(name).trim()).filter(Boolean);
     if (!key) throw new TypeError("each entity needs a non-empty 'key'");
     if (names.length === 0) throw new TypeError(`entity '${key}' needs at least one name`);
-    return { key, names };
+    const out: JsonObject = { key, names };
+    if (entity.group !== undefined) {
+      if (!ENTITY_GROUPS.includes(entity.group)) {
+        throw new TypeError(
+          `entity '${key}' group must be one of ${ENTITY_GROUPS.join(', ')}, got '${String(entity.group)}'`,
+        );
+      }
+      out.group = entity.group;
+    }
+    if (entity.sources !== undefined) out.sources = entity.sources;
+    return out;
   });
   if (payload.length === 0) throw new TypeError('entities must contain at least one entry');
   return { entities: payload };
@@ -116,7 +162,12 @@ export class Sanctions {
   /** Screen a single name. */
   async screen(name: string, options: ScreenOptions = {}): Promise<JsonObject> {
     return this.transport.get('/sanctions/screen', {
-      params: { name, threshold: options.threshold, vector_threshold: options.vectorThreshold },
+      params: {
+        name,
+        threshold: options.threshold,
+        vector_threshold: options.vectorThreshold,
+        ...contextParams(options),
+      },
       signal: options.signal,
     });
   }
@@ -127,9 +178,13 @@ export class Sanctions {
    * Far cheaper than a loop over {@link screen}: one request against your rate
    * limit instead of one per name.
    */
-  async screenNames(names: readonly string[], options: CallOptions = {}): Promise<JsonObject> {
+  async screenNames(
+    names: readonly string[],
+    options: CompanyContextOptions = {},
+  ): Promise<JsonObject> {
     return this.transport.post('/sanctions/screen-names', {
       body: namesBody(names, MAX_SCREEN_NAMES),
+      params: contextParams(options),
       signal: options.signal,
     });
   }
@@ -165,6 +220,7 @@ export class Sanctions {
         dataset: options.dataset,
         page: options.page,
         page_size: options.pageSize,
+        ...contextParams(options),
       },
       signal: options.signal,
     });
@@ -187,20 +243,41 @@ export class News {
    * The per-request cap is set server-side and can be tuned by the operator, so
    * a large batch may be rejected with a 422.
    */
-  async searchNames(names: readonly string[], options: CallOptions = {}): Promise<JsonObject> {
+  async searchNames(
+    names: readonly string[],
+    options: CompanyContextOptions = {},
+  ): Promise<JsonObject> {
     return this.transport.post('/news/search-names', {
       body: namesBody(names),
+      params: contextParams(options),
       signal: options.signal,
     });
   }
 
-  /** Search adverse media for entities that each have several known names. */
+  /**
+   * Search adverse media for entities that each have several known names. Each entity
+   * may carry a `group` (`"company"` or `"people"`) and `sources` tags.
+   *
+   * With `waitSeconds`, the response has `status` of `done` or `pending`. When pending
+   * it also has `search_id`, partial `results` and `pending_keys`; finish it with
+   * {@link searchEntitiesResult}.
+   *
+   * @throws {TypeError} An invalid `group`, or `waitSeconds` outside 1 to 30.
+   */
   async searchEntities(
     entities: readonly SearchEntity[],
-    options: CallOptions = {},
+    options: SearchEntitiesOptions = {},
   ): Promise<JsonObject> {
+    const body: JsonObject = normaliseEntities(entities);
+    if (options.waitSeconds !== undefined) {
+      if (!(options.waitSeconds >= 1 && options.waitSeconds <= 30)) {
+        throw new TypeError(`waitSeconds must be between 1 and 30, got ${options.waitSeconds}`);
+      }
+      body.wait_seconds = options.waitSeconds;
+    }
     return this.transport.post('/news/search-entities', {
-      body: normaliseEntities(entities),
+      body,
+      params: contextParams(options),
       signal: options.signal,
     });
   }
@@ -247,9 +324,16 @@ export class News {
   }
 
   /** Search adverse media for a company and its officers and PSCs. */
-  async screenCompany(companyNumber: string, options: CallOptions = {}): Promise<JsonObject> {
+  async screenCompany(
+    companyNumber: string,
+    options: ScreenCompanyOptions = {},
+  ): Promise<JsonObject> {
     return this.transport.get('/news/screen-company', {
-      params: { company_number: seg(companyNumber, 'companyNumber') },
+      params: {
+        company_number: seg(companyNumber, 'companyNumber'),
+        purpose: options.purpose,
+        purpose_text: options.purposeText,
+      },
       signal: options.signal,
     });
   }
@@ -271,17 +355,28 @@ export class OffshoreLeaks {
   }
 
   /** Screen up to 500 names against the leaks datasets. */
-  async screenNames(names: readonly string[], options: CallOptions = {}): Promise<JsonObject> {
+  async screenNames(
+    names: readonly string[],
+    options: CompanyContextOptions = {},
+  ): Promise<JsonObject> {
     return this.transport.post('/offshore-leaks/screen-names', {
       body: namesBody(names, MAX_SCREEN_NAMES),
+      params: contextParams(options),
       signal: options.signal,
     });
   }
 
   /** Screen a company and its officers and PSCs against the leaks datasets. */
-  async screenCompany(companyNumber: string, options: CallOptions = {}): Promise<JsonObject> {
+  async screenCompany(
+    companyNumber: string,
+    options: ScreenCompanyOptions = {},
+  ): Promise<JsonObject> {
     return this.transport.get('/offshore-leaks/screen-company', {
-      params: { company_number: seg(companyNumber, 'companyNumber') },
+      params: {
+        company_number: seg(companyNumber, 'companyNumber'),
+        purpose: options.purpose,
+        purpose_text: options.purposeText,
+      },
       signal: options.signal,
     });
   }
@@ -289,7 +384,7 @@ export class OffshoreLeaks {
   /** Fetch one leaks node — an entity, officer, intermediary or address. */
   async node(nodeId: string, options: NodeOptions = {}): Promise<JsonObject> {
     return this.transport.get(`/offshore-leaks/node/${seg(nodeId, 'nodeId')}`, {
-      params: { name: options.name, node_type: options.nodeType },
+      params: { name: options.name, node_type: options.nodeType, ...contextParams(options) },
       signal: options.signal,
     });
   }

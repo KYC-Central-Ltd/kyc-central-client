@@ -28,6 +28,10 @@ defmodule KYCCentral.Reports do
       deduplicated. A list of strings is sent comma-joined; a binary is sent
       unchanged.
     * `:ai_provider` — override the AI provider.
+    * `:purpose`, `:purpose_text` — why individuals are being screened, one of
+      `KYCCentral.purposes/0`; sent in the body only when set. Without one the
+      account's default applies; `"other"` needs `:purpose_text` (300 characters at
+      most). A bad value gets a 422 with code `invalid_purpose`.
     * `:context` — a map of the analyst's confirmations, sent as-is. Its
       `accepted_gaps` (with `accepted_gaps_at`, no more than 24 hours old) lists
       `sanctions` / `adverse_media` / `offshore_leaks` checks to proceed without
@@ -49,6 +53,8 @@ defmodule KYCCentral.Reports do
         |> put_optional("sections", comma_joined(opts[:sections]))
         |> put_optional("rule_set_ids", comma_joined(opts[:rule_set_ids]))
         |> put_optional("ai_provider", opts[:ai_provider])
+        |> put_optional("purpose", opts[:purpose])
+        |> put_optional("purpose_text", opts[:purpose_text])
         |> put_optional("context", opts[:context])
 
       Transport.request(client, :post, "/billing/report-data",

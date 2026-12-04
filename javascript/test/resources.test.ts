@@ -217,6 +217,119 @@ describe('new endpoints', () => {
   });
 });
 
+describe('purpose, company context and entity search', () => {
+  it('sends purpose and companyNumber on a GET', async () => {
+    const { client: c, fetch } = client();
+    await c.sanctions.screen('Alice', {
+      companyNumber: '00445790',
+      purpose: 'other',
+      purposeText: 'vendor check',
+    });
+    expect(new URL(fetch.mock.calls[0]![0]).search).toBe(
+      '?name=Alice&company_number=00445790&purpose=other&purpose_text=vendor+check',
+    );
+  });
+
+  it('sends purpose in the query and names in the body on a POST', async () => {
+    const { client: c, fetch } = client();
+    await c.offshoreLeaks.screenNames(['Alice'], {
+      companyNumber: '00445790',
+      purpose: 'cdd_onboarding',
+    });
+    expect(new URL(fetch.mock.calls[0]![0]).search).toBe(
+      '?company_number=00445790&purpose=cdd_onboarding',
+    );
+    expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toEqual({ names: ['Alice'] });
+  });
+
+  it('sends purpose on the disqualification, node and company-mode calls', async () => {
+    const { client: c, fetch } = client();
+    await c.companies.disqualifications('00445790', { purpose: 'fraud_prevention' });
+    await c.companies.officerDisqualification('00445790', 'o1', { purpose: 'fraud_prevention' });
+    await c.offshoreLeaks.node('n1', { companyNumber: '00445790', purpose: 'fraud_prevention' });
+    await c.news.screenCompany('00445790', { purpose: 'fraud_prevention' });
+    await c.offshoreLeaks.screenCompany('00445790', { purpose: 'fraud_prevention' });
+    const searches = fetch.mock.calls.map((call) => new URL(call[0]).search);
+    expect(searches).toEqual([
+      '?purpose=fraud_prevention',
+      '?purpose=fraud_prevention',
+      '?company_number=00445790&purpose=fraud_prevention',
+      '?company_number=00445790&purpose=fraud_prevention',
+      '?company_number=00445790&purpose=fraud_prevention',
+    ]);
+  });
+
+  it('puts purpose in the body of analysis.company and reports.data, only when set', async () => {
+    const { client: c, fetch } = client();
+    await c.analysis.company('00445790', { purpose: 'other', purposeText: 'why' });
+    await c.reports.data('00445790', { purpose: 'ongoing_monitoring' });
+    await c.analysis.company('00445790');
+    const body = (i: number) => JSON.parse(fetch.mock.calls[i]![1]!.body as string);
+    expect(body(0)).toEqual({ company_number: '00445790', purpose: 'other', purpose_text: 'why' });
+    expect(body(1)).toEqual({ company_number: '00445790', purpose: 'ongoing_monitoring' });
+    expect(body(2)).toEqual({ company_number: '00445790' });
+  });
+
+  it('sends repeated singular overseas-entity keys on pscChainTree', async () => {
+    const { client: c, fetch } = client();
+    await c.companies.pscChainTree('00445790', {
+      confirmedOverseasEntityLinks: ['a||OE1', 'b||OE2'],
+      dismissedOverseasEntityLinks: ['c||OE3'],
+    });
+    expect(new URL(fetch.mock.calls[0]![0]).search).toBe(
+      '?confirmed_overseas_entity_link=a%7C%7COE1&confirmed_overseas_entity_link=b%7C%7COE2&dismissed_overseas_entity_link=c%7C%7COE3',
+    );
+  });
+
+  it('sends group, sources and waitSeconds on searchEntities', async () => {
+    const { client: c, fetch } = client();
+    await c.news.searchEntities(
+      [
+        {
+          key: ' k1 ',
+          names: ['Acme Ltd'],
+          group: 'company',
+          sources: [{ label: 'PSC', detail: 'corporate' }, { label: 'Officer' }],
+        },
+        { key: 'k2', names: ['A Person'], group: 'people' },
+        { key: 'k3', names: ['Plain'] },
+      ],
+      { waitSeconds: 10, companyNumber: '00445790', purpose: 'cdd_onboarding' },
+    );
+    expect(new URL(fetch.mock.calls[0]![0]).search).toBe(
+      '?company_number=00445790&purpose=cdd_onboarding',
+    );
+    expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toEqual({
+      entities: [
+        {
+          key: 'k1',
+          names: ['Acme Ltd'],
+          group: 'company',
+          sources: [{ label: 'PSC', detail: 'corporate' }, { label: 'Officer' }],
+        },
+        { key: 'k2', names: ['A Person'], group: 'people' },
+        { key: 'k3', names: ['Plain'] },
+      ],
+      wait_seconds: 10,
+    });
+  });
+
+  it('validates entity group and waitSeconds without a request', async () => {
+    const { client: c, fetch } = client();
+    const entity = { key: 'k', names: ['x'] };
+    await expect(c.news.searchEntities([{ ...entity, group: 'firms' as never }])).rejects.toThrow(
+      /group must be one of/,
+    );
+    for (const waitSeconds of [0, 0.5, 31, Number.NaN]) {
+      await expect(c.news.searchEntities([entity], { waitSeconds })).rejects.toThrow(
+        /waitSeconds must be between 1 and 30/,
+      );
+    }
+    await expect(c.news.searchEntities([{ key: '', names: ['x'] }])).rejects.toThrow(/key/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
 describe('request bodies', () => {
   it('posts a names body for batch sanctions screening', async () => {
     const { client: c, fetch } = client();

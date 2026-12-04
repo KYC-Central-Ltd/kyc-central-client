@@ -15,7 +15,8 @@
 
 ---
 
-Screen a UK company against Companies House, the FCA Register, GLEIF, OFAC / UN / UK / EU sanctions lists, adverse media and the ICIJ Offshore Leaks
+Screen a UK company against Companies House, the FCA Register, GLEIF, OFAC / UN / UK /
+EU sanctions lists, adverse media and the ICIJ Offshore Leaks
 database — then run a configurable rule engine over the result and get back a structured
 list of risk flags.
 
@@ -182,6 +183,28 @@ end
 **Treat `partial?/1` as "not yet screened", not "clean".** An absent flag from a source
 that timed out is not evidence of absence.
 
+### Choosing what an assessment checks
+
+**FCA is no longer checked by default.** Pass `confirmed_fca_frn:` or list `"fca"` in
+`sector_registries:` (`"fca"`, `"gambling"`, `"hmrc_mlr"`, `"sra"`, `"cqc"`). Only the
+listed registries are checked. `fca_not_applicable: true` means "do not check FCA".
+
+```elixir
+KYCCentral.KYC.assess(client, "00445790", sector_registries: ["fca", "gambling"])
+KYCCentral.KYC.assess(client, "00445790", fresh: true)   # bypass the result cache
+```
+
+A cached result has `cached: true` and its original `checked_at`.
+
+### Why individuals are being screened
+
+The person-screening calls take `:purpose` (and `:purpose_text`): one of
+`KYCCentral.purposes/0`, i.e. `cdd_onboarding`, `ongoing_monitoring`,
+`counterparty_check`, `sanctions_compliance`, `fraud_prevention` or `other`. `other`
+requires `:purpose_text` (300 characters at most). Without a purpose, the account's
+default applies. A bad value gets a 422 with code `invalid_purpose`; it is not
+validated client-side.
+
 ### Confirming and dismissing noisy matches
 
 Adverse media and Offshore Leaks matching is fuzzy, so a match starts as a
@@ -196,6 +219,8 @@ KYCCentral.KYC.assess(client, "00445790",
   dismissed_media_urls: ["https://news.example/unrelated"]
 )
 ```
+
+`:confirmed_media_urls` and `:dismissed_media_urls` take an article key as well as a URL.
 
 - A confirmed Offshore Leaks match raises `OFFSHORE_LEAKS_HIT` in place of the
   unconfirmed flag.
@@ -356,7 +381,7 @@ Cached results and failed runs don't consume free-plan quota. Endpoints marked
 without an active subscription.
 
 Batch endpoints exist precisely to stay inside these limits —
-`KYCCentral.Sanctions.screen_names/2` screens up to 500 names in a single request.
+`KYCCentral.Sanctions.screen_names/3` screens up to 500 names in a single request.
 
 ## API coverage
 
@@ -378,15 +403,15 @@ argument.
 | `pscs/2` | `GET /companies/{n}/persons-with-significant-control` |
 | `psc_statements/2` | `GET /companies/{n}/persons-with-significant-control-statements` |
 | `psc_chain_depth/2` | `GET /companies/{n}/psc-chain-depth` |
-| `psc_chain_tree/2` | `GET /companies/{n}/psc-chain-tree` |
+| `psc_chain_tree/3` **Professional** | `GET /companies/{n}/psc-chain-tree` |
 | `parent_registers/3` **Professional** | `GET /companies/{n}/ownership/parent-registers` |
 | `charges/2` | `GET /companies/{n}/charges` |
 | `charge_filings/2` | `GET /companies/{n}/charges/filings` |
 | `charge/3` | `GET /companies/{n}/charges/{id}` |
 | `charge_registrations/2` | `GET /companies/{n}/charges/registrations` |
 | `insolvency/2` | `GET /companies/{n}/insolvency` |
-| `disqualifications/2` | `GET /companies/{n}/disqualifications` |
-| `officer_disqualification/3` | `GET /companies/{n}/officers/{id}/disqualification` |
+| `disqualifications/3` | `GET /companies/{n}/disqualifications` |
+| `officer_disqualification/4` | `GET /companies/{n}/officers/{id}/disqualification` |
 | `officer_appointments/3` | `GET /companies/officers/{id}/appointments` |
 | `filing_history/3` **Professional** | `GET /companies/{n}/filing-history` |
 | `filing_extract/3` **Professional** | `GET /companies/{n}/filing-history/{tx}/extract` |
@@ -417,18 +442,18 @@ request — cheaper than six separate calls.
 | `KYCCentral.Sanctions.status/1` | `GET /sanctions/status` |
 | `KYCCentral.Sanctions.meta/1` | `GET /sanctions/meta` |
 | `KYCCentral.Sanctions.screen/3` | `GET /sanctions/screen` |
-| `KYCCentral.Sanctions.screen_names/2` | `POST /sanctions/screen-names` |
+| `KYCCentral.Sanctions.screen_names/3` | `POST /sanctions/screen-names` |
 | `KYCCentral.Sanctions.entities/2` | `GET /sanctions/entities` |
 | `KYCCentral.Sanctions.screen_company/3` | `GET /sanctions/screen-company` |
-| `KYCCentral.News.search_names/2` **Professional** | `POST /news/search-names` |
-| `KYCCentral.News.search_entities/2` **Professional** | `POST /news/search-entities` |
-| `KYCCentral.News.screen_company/2` **Professional** | `GET /news/screen-company` |
+| `KYCCentral.News.search_names/3` **Professional** | `POST /news/search-names` |
+| `KYCCentral.News.search_entities/3` **Professional** | `POST /news/search-entities` |
+| `KYCCentral.News.screen_company/3` **Professional** | `GET /news/screen-company` |
 | `KYCCentral.News.screen_entities/3` **Professional** | `GET /news/screen-entities` |
 | `KYCCentral.News.search_entities_result/2` | `GET /news/search-entities/{id}` |
 | `KYCCentral.News.resolved_links/2` | `POST /news/resolved-links` |
 | `KYCCentral.OffshoreLeaks.status/1` | `GET /offshore-leaks/status` |
-| `KYCCentral.OffshoreLeaks.screen_names/2` | `POST /offshore-leaks/screen-names` |
-| `KYCCentral.OffshoreLeaks.screen_company/2` | `GET /offshore-leaks/screen-company` |
+| `KYCCentral.OffshoreLeaks.screen_names/3` | `POST /offshore-leaks/screen-names` |
+| `KYCCentral.OffshoreLeaks.screen_company/3` | `GET /offshore-leaks/screen-company` |
 | `KYCCentral.OffshoreLeaks.node/3` | `GET /offshore-leaks/node/{id}` |
 
 Sanctions coverage: OFAC (US), UN Security Council, the UK Sanctions List and the EU
