@@ -100,10 +100,8 @@ export interface Assessment {
   sanctionsSummary: JsonObject;
   adverseMediaSummary: JsonObject;
   fcaSummary: JsonObject;
-  individualInsolvencySummary: JsonObject;
   gleifSummary: JsonObject;
   offshoreLeaksSummary: JsonObject;
-  vatSummary: JsonObject;
 
   // Run metadata
   /** Sources that did not answer in time. */
@@ -214,10 +212,8 @@ export function parseAssessment(data: JsonObject): Assessment {
     sanctionsSummary: asObject(data.sanctions_summary),
     adverseMediaSummary: asObject(data.adverse_media_summary),
     fcaSummary: asObject(data.fca_summary),
-    individualInsolvencySummary: asObject(data.individual_insolvency_summary),
     gleifSummary: asObject(data.gleif_summary),
     offshoreLeaksSummary: asObject(data.offshore_leaks_summary),
-    vatSummary: asObject(data.vat_summary),
 
     timedOutServices: asStringArray(data.timed_out_services),
     unavailableServices: asStringArray(data.unavailable_services),

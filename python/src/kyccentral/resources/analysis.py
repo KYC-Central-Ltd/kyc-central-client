@@ -1,13 +1,13 @@
-"""AI analysis endpoints and the product documentation assistant."""
+"""AI analysis endpoints."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from .._transport import AsyncResource, SyncResource, _charge_key, _resolve_ai_timeout
 
-__all__ = ["Analysis", "AsyncAnalysis", "AsyncDocs", "Docs"]
+__all__ = ["Analysis", "AsyncAnalysis"]
 
 JSON = dict[str, Any]
 
@@ -19,7 +19,6 @@ def _company_body(
     rule_set_id: str | None,
     provider: str | None,
     sections: Sequence[str] | None,
-    fca_frn: str | None,
     context: Mapping[str, Any] | None,
 ) -> JSON:
     body: JSON = {"company_number": company_number}
@@ -32,8 +31,6 @@ def _company_body(
         if len(section_list) > 50:
             raise ValueError(f"sections accepts at most 50 entries, got {len(section_list)}")
         body["sections"] = section_list
-    if fca_frn is not None:
-        body["fca_frn"] = fca_frn
     if context is not None:
         body["context"] = dict(context)
     return body
@@ -61,18 +58,6 @@ def _charge_registration_body(company_number: str, charge_key: str, provider: st
     return body
 
 
-def _docs_body(message: str, history: Iterable[Mapping[str, Any]] | None) -> JSON:
-    if not message or not message.strip():
-        raise ValueError("message must be a non-empty string")
-    body: JSON = {"message": message}
-    if history:
-        turns = [dict(turn) for turn in history]
-        if len(turns) > 12:
-            raise ValueError(f"history accepts at most 12 turns, got {len(turns)}")
-        body["history"] = turns
-    return body
-
-
 class Analysis(SyncResource):
     """LLM-written analyst commentary over an assessment.
 
@@ -93,7 +78,6 @@ class Analysis(SyncResource):
         rule_set_id: str | None = None,
         provider: str | None = None,
         sections: Sequence[str] | None = None,
-        fca_frn: str | None = None,
         context: Mapping[str, Any] | None = None,
         timeout: float | None = None,
     ) -> JSON:
@@ -105,19 +89,21 @@ class Analysis(SyncResource):
             provider: Override the AI provider, e.g. ``"claude"``, ``"gpt"``,
                 ``"gemini"``. Defaults to whichever the API is configured with.
             sections: Restrict the write-up to named sections. At most 50.
-            fca_frn: FCA Firm Reference Number, when the company is regulated and
-                you already know it.
             context: Evidence gathered elsewhere — confirmed screening hits,
                 selected filings, analyst-confirmed identity links — folded into
                 the prompt so the analysis reflects your review rather than the
-                raw unconfirmed matches.
+                raw unconfirmed matches. Adverse-media review decisions go under
+                ``adverse_media_review`` (the older ``adverse_media`` key is
+                silently ignored). FCA Register data is not an accepted input:
+                it is for signed-in website sessions only, and API callers get
+                FCA results through ``kyc.assess(confirmed_fca_frn=...)``.
             timeout: Seconds to wait for this call. Defaults to 120, or the
                 client's timeout if that is longer. POSTs are never re-sent after
                 a timeout, so a slow call is not billed twice.
         """
         return self._post(
             "/analysis/company",
-            json=_company_body(company_number, rule_set_id, provider, sections, fca_frn, context),
+            json=_company_body(company_number, rule_set_id, provider, sections, context),
             timeout=_resolve_ai_timeout(self._transport.config.timeout, timeout),
         )
 
@@ -221,14 +207,13 @@ class AsyncAnalysis(AsyncResource):
         rule_set_id: str | None = None,
         provider: str | None = None,
         sections: Sequence[str] | None = None,
-        fca_frn: str | None = None,
         context: Mapping[str, Any] | None = None,
         timeout: float | None = None,
     ) -> JSON:
         """Write a narrative risk analysis for one company."""
         return await self._post(
             "/analysis/company",
-            json=_company_body(company_number, rule_set_id, provider, sections, fca_frn, context),
+            json=_company_body(company_number, rule_set_id, provider, sections, context),
             timeout=_resolve_ai_timeout(self._transport.config.timeout, timeout),
         )
 
@@ -280,50 +265,5 @@ class AsyncAnalysis(AsyncResource):
         return await self._post(
             "/analysis/charge-registration",
             json=_charge_registration_body(company_number, charge_key, provider),
-            timeout=_resolve_ai_timeout(self._transport.config.timeout, timeout),
-        )
-
-
-class Docs(SyncResource):
-    """Ask questions about the product in natural language."""
-
-    def ask(
-        self,
-        message: str,
-        *,
-        history: Iterable[Mapping[str, Any]] | None = None,
-        timeout: float | None = None,
-    ) -> JSON:
-        """Ask the documentation assistant a question.
-
-        Args:
-            message: The question. Up to 2,000 characters.
-            history: Prior turns for follow-up questions, at most 12, each
-                ``{"role": "user"|"assistant", "content": "..."}``.
-            timeout: Seconds to wait for this call. Defaults to 120, or the
-                client's timeout if that is longer. POSTs are never re-sent after
-                a timeout, so a slow call is not billed twice.
-        """
-        return self._post(
-            "/docs/ask",
-            json=_docs_body(message, history),
-            timeout=_resolve_ai_timeout(self._transport.config.timeout, timeout),
-        )
-
-
-class AsyncDocs(AsyncResource):
-    """Awaitable mirror of :class:`Docs`."""
-
-    async def ask(
-        self,
-        message: str,
-        *,
-        history: Iterable[Mapping[str, Any]] | None = None,
-        timeout: float | None = None,
-    ) -> JSON:
-        """Ask the documentation assistant a question."""
-        return await self._post(
-            "/docs/ask",
-            json=_docs_body(message, history),
             timeout=_resolve_ai_timeout(self._transport.config.timeout, timeout),
         )

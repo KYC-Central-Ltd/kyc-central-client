@@ -165,10 +165,8 @@ class Assessment:
     sanctions_summary: dict[str, Any] = field(default_factory=dict, repr=False)
     adverse_media_summary: dict[str, Any] = field(default_factory=dict, repr=False)
     fca_summary: dict[str, Any] = field(default_factory=dict, repr=False)
-    individual_insolvency_summary: dict[str, Any] = field(default_factory=dict, repr=False)
     gleif_summary: dict[str, Any] = field(default_factory=dict, repr=False)
     offshore_leaks_summary: dict[str, Any] = field(default_factory=dict, repr=False)
-    vat_summary: dict[str, Any] = field(default_factory=dict, repr=False)
 
     # Run metadata
     timed_out_services: list[str] = field(default_factory=list)
@@ -221,10 +219,8 @@ class Assessment:
             sanctions_summary=_dict("sanctions_summary"),
             adverse_media_summary=_dict("adverse_media_summary"),
             fca_summary=_dict("fca_summary"),
-            individual_insolvency_summary=_dict("individual_insolvency_summary"),
             gleif_summary=_dict("gleif_summary"),
             offshore_leaks_summary=_dict("offshore_leaks_summary"),
-            vat_summary=_dict("vat_summary"),
             timed_out_services=_list("timed_out_services"),
             unavailable_services=_list("unavailable_services"),
             failed_rules=_list("failed_rules"),

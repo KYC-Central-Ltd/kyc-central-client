@@ -1,18 +1,12 @@
 /** The client entry point. */
 
 import { Transport, type ClientOptions } from './transport.js';
-import { Analysis, Docs } from './resources/analysis.js';
+import { Analysis } from './resources/analysis.js';
 import { Companies, type CallOptions } from './resources/companies.js';
 import { Jobs, Kyc, Rules, RuleSets } from './resources/kyc.js';
-import { Charity, HmrcVat, Jurisdictions, OffshoreJurisdictions } from './resources/registries.js';
+import { Charity, Jurisdictions, OffshoreJurisdictions } from './resources/registries.js';
 import { Reports } from './resources/reports.js';
-import {
-  Gleif,
-  IndividualInsolvency,
-  News,
-  OffshoreLeaks,
-  Sanctions,
-} from './resources/screening.js';
+import { Gleif, News, OffshoreLeaks, Sanctions } from './resources/screening.js';
 import type { JsonObject } from './types.js';
 
 /**
@@ -56,20 +50,14 @@ export class KYCCentral {
   readonly offshoreLeaks: OffshoreLeaks;
   /** GLEIF LEI and parent-chain lookups. */
   readonly gleif: Gleif;
-  /** Individual Insolvency Register screening. */
-  readonly individualInsolvency: IndividualInsolvency;
   /** Charity Commission lookups. */
   readonly charity: Charity;
-  /** HMRC VAT registration lookups. */
-  readonly hmrcVat: HmrcVat;
   /** FATF jurisdiction reference data. */
   readonly jurisdictions: Jurisdictions;
   /** Offshore jurisdiction reference data. */
   readonly offshoreJurisdictions: OffshoreJurisdictions;
   /** AI-written analysis. Professional plan. */
   readonly analysis: Analysis;
-  /** Product documentation assistant. */
-  readonly docs: Docs;
   /** Full report data as JSON. Requires an API key. */
   readonly reports: Reports;
 
@@ -85,13 +73,10 @@ export class KYCCentral {
     this.news = new News(this.transport);
     this.offshoreLeaks = new OffshoreLeaks(this.transport);
     this.gleif = new Gleif(this.transport);
-    this.individualInsolvency = new IndividualInsolvency(this.transport);
     this.charity = new Charity(this.transport);
-    this.hmrcVat = new HmrcVat(this.transport);
     this.jurisdictions = new Jurisdictions(this.transport);
     this.offshoreJurisdictions = new OffshoreJurisdictions(this.transport);
     this.analysis = new Analysis(this.transport);
-    this.docs = new Docs(this.transport);
     this.reports = new Reports(this.transport);
   }
 

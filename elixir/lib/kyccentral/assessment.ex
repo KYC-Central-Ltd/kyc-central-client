@@ -117,10 +117,8 @@ defmodule KYCCentral.Assessment do
     sanctions_summary: %{},
     adverse_media_summary: %{},
     fca_summary: %{},
-    individual_insolvency_summary: %{},
     gleif_summary: %{},
     offshore_leaks_summary: %{},
-    vat_summary: %{},
 
     # Run metadata
     timed_out_services: [],
@@ -162,10 +160,8 @@ defmodule KYCCentral.Assessment do
       sanctions_summary: object(data["sanctions_summary"]),
       adverse_media_summary: object(data["adverse_media_summary"]),
       fca_summary: object(data["fca_summary"]),
-      individual_insolvency_summary: object(data["individual_insolvency_summary"]),
       gleif_summary: object(data["gleif_summary"]),
       offshore_leaks_summary: object(data["offshore_leaks_summary"]),
-      vat_summary: object(data["vat_summary"]),
       timed_out_services: strings(data["timed_out_services"]),
       unavailable_services: strings(data["unavailable_services"]),
       failed_rules: strings(data["failed_rules"]),

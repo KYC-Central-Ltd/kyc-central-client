@@ -8,11 +8,9 @@ from .._transport import AsyncResource, SyncResource, _seg
 
 __all__ = [
     "AsyncCharity",
-    "AsyncHmrcVat",
     "AsyncJurisdictions",
     "AsyncOffshoreJurisdictions",
     "Charity",
-    "HmrcVat",
     "Jurisdictions",
     "OffshoreJurisdictions",
 ]
@@ -74,34 +72,6 @@ class AsyncCharity(AsyncResource):
         return await self._get(
             f"/charity/charity/{_seg(registration_number, 'registration_number')}/trustees"
         )
-
-
-class HmrcVat(SyncResource):
-    """HMRC VAT registration lookups."""
-
-    def status(self) -> JSON:
-        """Whether HMRC VAT lookups are configured."""
-        return self._get("/hmrc-vat/status")
-
-    def check(self, vat_number: str) -> JSON:
-        """Check a UK VAT registration number.
-
-        Args:
-            vat_number: VAT number, with or without the ``GB`` prefix.
-        """
-        return self._get("/hmrc-vat/check", params={"vat_number": vat_number})
-
-
-class AsyncHmrcVat(AsyncResource):
-    """Awaitable mirror of :class:`HmrcVat`."""
-
-    async def status(self) -> JSON:
-        """Whether HMRC VAT lookups are configured."""
-        return await self._get("/hmrc-vat/status")
-
-    async def check(self, vat_number: str) -> JSON:
-        """Check a UK VAT registration number."""
-        return await self._get("/hmrc-vat/check", params={"vat_number": vat_number})
 
 
 class Jurisdictions(SyncResource):

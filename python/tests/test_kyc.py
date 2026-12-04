@@ -97,6 +97,15 @@ def test_new_assessment_fields_parse_and_default(assessment_payload) -> None:
     assert parsed.unavailable_services == []
 
 
+def test_dropped_summaries_are_reachable_only_on_raw(assessment_payload) -> None:
+    assessment_payload["vat_summary"] = {"registered": True}
+    assessment_payload["individual_insolvency_summary"] = {"matches": []}
+    parsed = Assessment.from_dict(assessment_payload)
+    assert not hasattr(parsed, "vat_summary")
+    assert not hasattr(parsed, "individual_insolvency_summary")
+    assert parsed.raw["vat_summary"] == {"registered": True}
+
+
 @respx.mock
 def test_unknown_severity_does_not_crash_parsing(client: KYCCentral, assessment_payload) -> None:
     # A future API release may add a severity this client version predates.

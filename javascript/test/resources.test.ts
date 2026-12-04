@@ -110,7 +110,6 @@ const CASES: Array<[string, (c: KYCCentral) => Promise<unknown>, string]> = [
   ['sanctions.meta', (c) => c.sanctions.meta(), '/v1/sanctions/meta'],
   ['sanctions.screen', (c) => c.sanctions.screen('Alice'), '/v1/sanctions/screen'],
   ['sanctions.entities', (c) => c.sanctions.entities(), '/v1/sanctions/entities'],
-  ['news.status', (c) => c.news.status(), '/v1/news/status'],
   ['news.screenCompany', (c) => c.news.screenCompany('00445790'), '/v1/news/screen-company'],
   ['offshoreLeaks.status', (c) => c.offshoreLeaks.status(), '/v1/offshore-leaks/status'],
   ['offshoreLeaks.node', (c) => c.offshoreLeaks.node('n1'), '/v1/offshore-leaks/node/n1'],
@@ -120,17 +119,10 @@ const CASES: Array<[string, (c: KYCCentral) => Promise<unknown>, string]> = [
     '/v1/offshore-leaks/screen-company',
   ],
   ['gleif.company', (c) => c.gleif.company('00445790'), '/v1/gleif/company'],
-  [
-    'individualInsolvency.screenCompany',
-    (c) => c.individualInsolvency.screenCompany('00445790'),
-    '/v1/individual-insolvency/screen-company',
-  ],
   ['charity.status', (c) => c.charity.status(), '/v1/charity/status'],
   ['charity.search', (c) => c.charity.search('oxfam'), '/v1/charity/search'],
   ['charity.get', (c) => c.charity.get('1234'), '/v1/charity/charity/1234'],
   ['charity.trustees', (c) => c.charity.trustees('1234'), '/v1/charity/charity/1234/trustees'],
-  ['hmrcVat.status', (c) => c.hmrcVat.status(), '/v1/hmrc-vat/status'],
-  ['hmrcVat.check', (c) => c.hmrcVat.check('GB123456789'), '/v1/hmrc-vat/check'],
   ['analysis.status', (c) => c.analysis.status(), '/v1/analysis/status'],
   ['dataSourceHealth', (c) => c.dataSourceHealth(), '/health/data-sources'],
 ];
@@ -197,14 +189,6 @@ describe('request bodies', () => {
     ).rejects.toThrow(/mode must be one of/);
   });
 
-  it('validates documentation questions', async () => {
-    const { client: c } = client();
-    await expect(c.docs.ask('   ')).rejects.toThrow(/non-empty/);
-    await expect(
-      c.docs.ask('hi', { history: Array(13).fill({ role: 'user', content: 'x' }) }),
-    ).rejects.toThrow(/at most 12/);
-  });
-
   it('sends a single-string advanced search filter once', async () => {
     const { client: c, fetch } = client();
     await c.companies.advancedSearch({
@@ -264,7 +248,6 @@ describe('request bodies', () => {
       sections: ['assessment', 'sanctions'],
       ruleSetIds: ['quick', 'strict'],
       aiProvider: 'claude',
-      fcaFrn: '123456',
       context: { accepted_gaps: ['sanctions'] },
     });
 
@@ -273,7 +256,6 @@ describe('request bodies', () => {
       sections: 'assessment,sanctions',
       rule_set_ids: 'quick,strict',
       ai_provider: 'claude',
-      fca_frn: '123456',
       context: { accepted_gaps: ['sanctions'] },
     });
   });
@@ -317,7 +299,6 @@ describe('AI endpoint timeouts', () => {
       ['analysis.filingExtract', (c, o) => c.analysis.filingExtract('00445790', 'tx1', o)],
       ['analysis.chargeRegistration', (c, o) => c.analysis.chargeRegistration('00445790', 'k1', o)],
       ['reports.data', (c, o) => c.reports.data('00445790', o)],
-      ['docs.ask', (c, o) => c.docs.ask('hello', o)],
     ];
 
   const timeoutsFor = async (

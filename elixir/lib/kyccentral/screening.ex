@@ -99,10 +99,6 @@ defmodule KYCCentral.News do
 
   @type result :: {:ok, map()} | {:error, Error.t()}
 
-  @doc "Whether adverse media search is configured and available."
-  @spec status(KYCCentral.t()) :: result()
-  def status(client), do: Transport.request(client, :get, "/news/status")
-
   @doc """
   Search adverse media for a batch of names.
 
@@ -252,24 +248,6 @@ defmodule KYCCentral.GLEIF do
   def company(client, company_number) do
     with {:ok, number} <- segment(company_number, "company_number") do
       Transport.request(client, :get, "/gleif/company", params: [company_number: number])
-    end
-  end
-end
-
-defmodule KYCCentral.IndividualInsolvency do
-  @moduledoc "Insolvency Service Individual Insolvency Register screening."
-
-  import KYCCentral.Transport, only: [segment: 2]
-
-  alias KYCCentral.{Error, Transport}
-
-  @doc "Check a company's officers and PSCs for personal insolvency records."
-  @spec screen_company(KYCCentral.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
-  def screen_company(client, company_number) do
-    with {:ok, number} <- segment(company_number, "company_number") do
-      Transport.request(client, :get, "/individual-insolvency/screen-company",
-        params: [company_number: number]
-      )
     end
   end
 end

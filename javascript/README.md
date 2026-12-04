@@ -202,7 +202,9 @@ await client.kyc.assess('00445790', {
 
 The same call takes confirmed identity links (`confirmedPscShareholderLinks` and
 `confirmedOfficerCompanyLinks`) and the company's FCA status (`confirmedFcaFrn`, or
-`fcaNotApplicable`).
+`fcaNotApplicable`). FCA Register data is for signed-in website sessions only, so
+`confirmedFcaFrn` on `kyc.assess` is how API callers get FCA results: they come back in
+`fcaSummary`. `analysis.company` and `reports.data` take no FCA parameter.
 
 ### Queued assessments are handled for you
 
@@ -286,7 +288,7 @@ A `Retry-After` longer than 8 seconds is not waited out; the client surfaces the
 rate-limit (or service-unavailable) error immediately with `.retryAfter` set so you can schedule the retry.
 
 The AI endpoints (`analysis.company`, `analysis.adverseMediaOverview`,
-`analysis.filingExtract`, `analysis.chargeRegistration`, `reports.data`, `docs.ask`) default to a 120 s timeout, or the client's
+`analysis.filingExtract`, `analysis.chargeRegistration`, `reports.data`) default to a 120 s timeout, or the client's
 `timeoutMs` if that is longer. Override it per call:
 
 ```ts
@@ -401,7 +403,6 @@ request — cheaper than six separate calls.
 | `sanctions.screen(name, opts?)`             | `GET /sanctions/screen`              |
 | `sanctions.screenNames([…])`                | `POST /sanctions/screen-names`       |
 | `sanctions.entities(opts?)`                 | `GET /sanctions/entities`            |
-| `news.status()`                             | `GET /news/status`                   |
 | `news.searchNames([…])` **Professional**    | `POST /news/search-names`            |
 | `news.searchEntities([…])` **Professional** | `POST /news/search-entities`         |
 | `news.screenCompany(n)` **Professional**    | `GET /news/screen-company`           |
@@ -416,18 +417,15 @@ Financial Sanctions Files.
 </details>
 
 <details>
-<summary><b>Registries</b> — <code>client.gleif</code>, <code>client.individualInsolvency</code>, <code>client.charity</code>, <code>client.hmrcVat</code></summary>
+<summary><b>Registries</b> — <code>client.gleif</code>, <code>client.charity</code></summary>
 
-| Method                                  | Endpoint                                    |
-| --------------------------------------- | ------------------------------------------- |
-| `gleif.company(n)`                      | `GET /gleif/company`                        |
-| `individualInsolvency.screenCompany(n)` | `GET /individual-insolvency/screen-company` |
-| `charity.status()`                      | `GET /charity/status`                       |
-| `charity.search(q)`                     | `GET /charity/search`                       |
-| `charity.get(regno, opts?)`             | `GET /charity/charity/{regno}`              |
-| `charity.trustees(regno)`               | `GET /charity/charity/{regno}/trustees`     |
-| `hmrcVat.status()`                      | `GET /hmrc-vat/status`                      |
-| `hmrcVat.check(vatNumber)`              | `GET /hmrc-vat/check`                       |
+| Method                      | Endpoint                                |
+| --------------------------- | --------------------------------------- |
+| `gleif.company(n)`          | `GET /gleif/company`                    |
+| `charity.status()`          | `GET /charity/status`                   |
+| `charity.search(q)`         | `GET /charity/search`                   |
+| `charity.get(regno, opts?)` | `GET /charity/charity/{regno}`          |
+| `charity.trustees(regno)`   | `GET /charity/charity/{regno}/trustees` |
 
 </details>
 
@@ -445,7 +443,6 @@ Financial Sanctions Files.
 | `analysis.adverseMediaOverview(n, opts?)` **Professional** | `POST /analysis/adverse-media-overview` |
 | `analysis.filingExtract(n, tx, opts?)`                     | `POST /analysis/filing-extract`         |
 | `analysis.chargeRegistration(n, chargeKey, opts?)`         | `POST /analysis/charge-registration`    |
-| `docs.ask(message, opts?)`                                 | `POST /docs/ask`                        |
 | `client.health()`                                          | `GET /health`                           |
 | `client.dataSourceHealth()`                                | `GET /health/data-sources`              |
 

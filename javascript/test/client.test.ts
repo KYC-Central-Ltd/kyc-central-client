@@ -257,7 +257,7 @@ describe('POST retry policy', () => {
   });
 
   const ok = () => jsonResponse({ ok: true });
-  const post = (client: KYCCentral) => client.docs.ask('hello');
+  const post = (client: KYCCentral) => client.analysis.company('00445790');
   const make = (fetch: Mock) =>
     new KYCCentral({ apiKey: 'k', baseUrl: BASE_URL, fetch, maxRetries: 2 });
   const fetchError = (code: string, message = 'boom') =>

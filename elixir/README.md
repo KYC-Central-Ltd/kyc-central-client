@@ -15,8 +15,7 @@
 
 ---
 
-Screen a UK company against Companies House, the FCA Register, GLEIF, the Insolvency
-Service, OFAC / UN / UK / EU sanctions lists, adverse media and the ICIJ Offshore Leaks
+Screen a UK company against Companies House, the FCA Register, GLEIF, OFAC / UN / UK / EU sanctions lists, adverse media and the ICIJ Offshore Leaks
 database — then run a configurable rule engine over the result and get back a structured
 list of risk flags.
 
@@ -207,7 +206,9 @@ KYCCentral.KYC.assess(client, "00445790",
 
 The same call takes confirmed identity links (`:confirmed_psc_shareholder_links` and
 `:confirmed_officer_company_links`) and the company's FCA status (`:confirmed_fca_frn`,
-or `fca_not_applicable: true`).
+or `fca_not_applicable: true`). FCA Register data is returned in the assessment's
+`fca_summary`; the FCA Register endpoints themselves are for signed-in website sessions
+only.
 
 ### Queued assessments are handled for you
 
@@ -273,7 +274,7 @@ POSTs are retried only when the connection was never established, or on 429/503 
 422 are never retried — they will not become true on a second attempt.
 
 The AI endpoints (`Analysis.company/3`, `Analysis.adverse_media_overview/3`,
-`Analysis.filing_extract/4`, `Analysis.charge_registration/4`, `Docs.ask/3`,
+`Analysis.filing_extract/4`, `Analysis.charge_registration/4`,
 `Reports.data/3`) default to a 120 s timeout, or the client's
 `:receive_timeout` if that is longer. Override it per call:
 
@@ -416,7 +417,6 @@ request — cheaper than six separate calls.
 | `KYCCentral.Sanctions.screen/3` | `GET /sanctions/screen` |
 | `KYCCentral.Sanctions.screen_names/2` | `POST /sanctions/screen-names` |
 | `KYCCentral.Sanctions.entities/2` | `GET /sanctions/entities` |
-| `KYCCentral.News.status/1` | `GET /news/status` |
 | `KYCCentral.News.search_names/2` **Professional** | `POST /news/search-names` |
 | `KYCCentral.News.search_entities/2` **Professional** | `POST /news/search-entities` |
 | `KYCCentral.News.screen_company/2` **Professional** | `GET /news/screen-company` |
@@ -435,13 +435,10 @@ Financial Sanctions Files.
 | Function | Endpoint |
 |---|---|
 | `KYCCentral.GLEIF.company/2` | `GET /gleif/company` |
-| `KYCCentral.IndividualInsolvency.screen_company/2` | `GET /individual-insolvency/screen-company` |
 | `KYCCentral.Charity.status/1` | `GET /charity/status` |
 | `KYCCentral.Charity.search/2` | `GET /charity/search` |
 | `KYCCentral.Charity.get/3` | `GET /charity/charity/{regno}` |
 | `KYCCentral.Charity.trustees/2` | `GET /charity/charity/{regno}/trustees` |
-| `KYCCentral.HMRCVat.status/1` | `GET /hmrc-vat/status` |
-| `KYCCentral.HMRCVat.check/2` | `GET /hmrc-vat/check` |
 | `KYCCentral.Jurisdictions.list/1` | `GET /jurisdictions` |
 | `KYCCentral.Jurisdictions.check/2` | `GET /jurisdictions/check` |
 | `KYCCentral.OffshoreJurisdictions.list/1` | `GET /offshore-jurisdictions` |
@@ -460,7 +457,6 @@ FATF listings are refreshed after each plenary (roughly February, June and Octob
 | `KYCCentral.Analysis.adverse_media_overview/3` **Professional** | `POST /analysis/adverse-media-overview` |
 | `KYCCentral.Analysis.filing_extract/4` | `POST /analysis/filing-extract` |
 | `KYCCentral.Analysis.charge_registration/4` | `POST /analysis/charge-registration` |
-| `KYCCentral.Docs.ask/3` | `POST /docs/ask` |
 | `KYCCentral.health/1` | `GET /health` |
 | `KYCCentral.data_source_health/1` | `GET /health/data-sources` |
 </details>

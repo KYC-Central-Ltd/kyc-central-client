@@ -7,6 +7,30 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Removed
+
+- **Breaking:** the `hmrcVat` namespace (`status`, `check`); `/v1/hmrc-vat/*` was deleted
+  from the API.
+- **Breaking:** the `individualInsolvency` namespace (`screenCompany`); the route was
+  deleted from the API.
+- **Breaking:** `news.status()`; `/v1/news/status` is no longer served.
+- **Breaking:** the `docs` namespace (`docs.ask`, `DocsAskOptions`, `DocsTurn`). The route
+  is hidden from the schema and needs a signed-in browser user.
+- **Breaking:** the `fcaFrn` option on `analysis.company` and `reports.data`, and the
+  `fca` context key. FCA Register data is for signed-in website sessions only (FCA terms).
+  API callers get FCA results through `kyc.assess({ confirmedFcaFrn })`, which returns
+  them in `fcaSummary`.
+- **Breaking:** `Assessment.vatSummary` and `Assessment.individualInsolvencySummary`. The
+  backend no longer sends them, so they always read as empty, which looked like "nothing
+  found". A payload that still carries `vat_summary` parses fine; the value is only on `raw`.
+- `individual_insolvency` is no longer a documented `reports.data` section; the backend
+  drops it silently. The default sections are `assessment,company_data,sanctions`.
+
+### Changed
+
+- Docs for `reports.data` and `analysis.company` now name `context.adverse_media_review`;
+  the old `context.adverse_media` key is silently ignored by the API.
+
 ## 0.11.0 — 2026-10-02
 
 ### Security

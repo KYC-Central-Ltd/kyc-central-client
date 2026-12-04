@@ -36,6 +36,18 @@ describe('assess', () => {
     expect(assessment.raw.profile.company_status).toBe('active');
   });
 
+  it('still parses a payload carrying the dropped vat_summary, reachable only on raw', async () => {
+    const payload = assessmentPayload();
+    payload.vat_summary = { registered: true };
+    payload.individual_insolvency_summary = { found: false };
+    const assessment = await clientWith([jsonResponse(payload)]).kyc.assess('00445790');
+
+    expect(assessment.companyName).toBe('TESCO PLC');
+    expect('vatSummary' in assessment).toBe(false);
+    expect('individualInsolvencySummary' in assessment).toBe(false);
+    expect(assessment.raw.vat_summary).toEqual({ registered: true });
+  });
+
   it('exposes helpers over the flags', async () => {
     const client = clientWith([jsonResponse(assessmentPayload())]);
     const assessment = await client.kyc.assess('00445790');

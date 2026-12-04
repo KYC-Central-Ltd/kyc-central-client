@@ -1,4 +1,4 @@
-"""Screening sources: sanctions, adverse media, offshore leaks, GLEIF, insolvency."""
+"""Screening sources: sanctions, adverse media, offshore leaks and GLEIF."""
 
 from __future__ import annotations
 
@@ -9,12 +9,10 @@ from .._transport import AsyncResource, SyncResource, _names_body, _seg
 
 __all__ = [
     "AsyncGleif",
-    "AsyncIndividualInsolvency",
     "AsyncNews",
     "AsyncOffshoreLeaks",
     "AsyncSanctions",
     "Gleif",
-    "IndividualInsolvency",
     "News",
     "OffshoreLeaks",
     "Sanctions",
@@ -187,10 +185,6 @@ class News(SyncResource):
     specific article.
     """
 
-    def status(self) -> JSON:
-        """Whether adverse media search is configured and available."""
-        return self._get("/news/status")
-
     def search_names(self, names: Sequence[str]) -> JSON:
         """Search adverse media for a batch of names.
 
@@ -219,10 +213,6 @@ class News(SyncResource):
 
 class AsyncNews(AsyncResource):
     """Awaitable mirror of :class:`News`."""
-
-    async def status(self) -> JSON:
-        """Whether adverse media search is configured and available."""
-        return await self._get("/news/status")
 
     async def search_names(self, names: Sequence[str]) -> JSON:
         """Search adverse media for a batch of names."""
@@ -336,26 +326,4 @@ class AsyncGleif(AsyncResource):
         """The company's LEI record and its parents."""
         return await self._get(
             "/gleif/company", params={"company_number": _seg(company_number, "company_number")}
-        )
-
-
-class IndividualInsolvency(SyncResource):
-    """Insolvency Service Individual Insolvency Register screening."""
-
-    def screen_company(self, company_number: str) -> JSON:
-        """Check a company's officers and PSCs for personal insolvency records."""
-        return self._get(
-            "/individual-insolvency/screen-company",
-            params={"company_number": _seg(company_number, "company_number")},
-        )
-
-
-class AsyncIndividualInsolvency(AsyncResource):
-    """Awaitable mirror of :class:`IndividualInsolvency`."""
-
-    async def screen_company(self, company_number: str) -> JSON:
-        """Check a company's officers and PSCs for personal insolvency records."""
-        return await self._get(
-            "/individual-insolvency/screen-company",
-            params={"company_number": _seg(company_number, "company_number")},
         )

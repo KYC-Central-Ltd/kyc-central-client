@@ -56,21 +56,16 @@ defmodule KYCCentral.ResourcesTest do
     {KYCCentral.Sanctions, :meta, [], "/v1/sanctions/meta"},
     {KYCCentral.Sanctions, :screen, ["Alice"], "/v1/sanctions/screen"},
     {KYCCentral.Sanctions, :entities, [], "/v1/sanctions/entities"},
-    {KYCCentral.News, :status, [], "/v1/news/status"},
     {KYCCentral.News, :screen_company, ["00445790"], "/v1/news/screen-company"},
     {KYCCentral.OffshoreLeaks, :status, [], "/v1/offshore-leaks/status"},
     {KYCCentral.OffshoreLeaks, :node, ["n1"], "/v1/offshore-leaks/node/n1"},
     {KYCCentral.OffshoreLeaks, :screen_company, ["00445790"],
      "/v1/offshore-leaks/screen-company"},
     {KYCCentral.GLEIF, :company, ["00445790"], "/v1/gleif/company"},
-    {KYCCentral.IndividualInsolvency, :screen_company, ["00445790"],
-     "/v1/individual-insolvency/screen-company"},
     {KYCCentral.Charity, :status, [], "/v1/charity/status"},
     {KYCCentral.Charity, :search, ["oxfam"], "/v1/charity/search"},
     {KYCCentral.Charity, :get, ["1234"], "/v1/charity/charity/1234"},
     {KYCCentral.Charity, :trustees, ["1234"], "/v1/charity/charity/1234/trustees"},
-    {KYCCentral.HMRCVat, :status, [], "/v1/hmrc-vat/status"},
-    {KYCCentral.HMRCVat, :check, ["GB123456789"], "/v1/hmrc-vat/check"},
     {KYCCentral.Analysis, :status, [], "/v1/analysis/status"},
     {KYCCentral.Analysis, :charge_registration, ["00445790", "094462310004"],
      "/v1/analysis/charge-registration"},
@@ -199,33 +194,19 @@ defmodule KYCCentral.ResourcesTest do
       assert Stub.body(agent)["mode"] == "extract"
     end
 
-    test "validates documentation questions" do
-      {client, _agent} = Stub.client([Stub.json(%{})])
-
-      assert {:error, %Error{kind: :invalid_argument}} = KYCCentral.Docs.ask(client, "   ")
-
-      history = List.duplicate(%{role: "user", content: "x"}, 13)
-
-      assert {:error, %Error{kind: :invalid_argument, message: message}} =
-               KYCCentral.Docs.ask(client, "hi", history: history)
-
-      assert message =~ "at most 12"
-    end
-
     test "AI endpoints default to a 120 second timeout" do
       {client, agent} = Stub.client([Stub.json(%{})])
 
       assert {:ok, _} = KYCCentral.Analysis.company(client, "00445790")
       assert {:ok, _} = KYCCentral.Analysis.adverse_media_overview(client, "00445790")
       assert {:ok, _} = KYCCentral.Analysis.filing_extract(client, "00445790", "tx1")
-      assert {:ok, _} = KYCCentral.Docs.ask(client, "hi")
 
       assert {:ok, _} =
                KYCCentral.Analysis.charge_registration(client, "00445790", "094462310004")
 
       assert {:ok, _} = KYCCentral.Reports.data(client, "00445790")
 
-      for index <- 0..5, do: assert(Stub.call(agent, index).receive_timeout == 120_000)
+      for index <- 0..4, do: assert(Stub.call(agent, index).receive_timeout == 120_000)
     end
 
     test "other endpoints keep the client timeout" do
@@ -239,7 +220,6 @@ defmodule KYCCentral.ResourcesTest do
       {client, agent} = Stub.client([Stub.json(%{})])
 
       assert {:ok, _} = KYCCentral.Analysis.company(client, "00445790", receive_timeout: 5_000)
-      assert {:ok, _} = KYCCentral.Docs.ask(client, "hi", receive_timeout: 5_000)
 
       assert {:ok, _} =
                KYCCentral.Analysis.charge_registration(client, "00445790", "k1",
@@ -248,7 +228,7 @@ defmodule KYCCentral.ResourcesTest do
 
       assert {:ok, _} = KYCCentral.Reports.data(client, "00445790", receive_timeout: 5_000)
 
-      for index <- 0..3, do: assert(Stub.call(agent, index).receive_timeout == 5_000)
+      for index <- 0..2, do: assert(Stub.call(agent, index).receive_timeout == 5_000)
     end
 
     test "a client with a longer timeout keeps it for AI endpoints" do
@@ -274,9 +254,6 @@ defmodule KYCCentral.ResourcesTest do
                  KYCCentral.Analysis.filing_extract(client, "00445790", "tx1",
                    receive_timeout: bad
                  )
-
-        assert {:error, %Error{kind: :invalid_argument}} =
-                 KYCCentral.Docs.ask(client, "hi", receive_timeout: bad)
 
         assert {:error, %Error{kind: :invalid_argument}} =
                  KYCCentral.Analysis.charge_registration(client, "00445790", "k1",
@@ -377,7 +354,6 @@ defmodule KYCCentral.ResourcesTest do
                  sections: ["assessment", "sanctions"],
                  rule_set_ids: "default,quick",
                  ai_provider: "claude",
-                 fca_frn: "123456",
                  context: %{"accepted_gaps" => ["sanctions"]}
                )
 
@@ -386,7 +362,6 @@ defmodule KYCCentral.ResourcesTest do
                "sections" => "assessment,sanctions",
                "rule_set_ids" => "default,quick",
                "ai_provider" => "claude",
-               "fca_frn" => "123456",
                "context" => %{"accepted_gaps" => ["sanctions"]}
              }
     end

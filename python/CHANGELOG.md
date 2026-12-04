@@ -7,6 +7,32 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Removed
+
+- **Breaking:** `client.hmrc_vat` (`HmrcVat`, `AsyncHmrcVat`): the API deleted
+  `/v1/hmrc-vat/*`.
+- **Breaking:** `client.individual_insolvency` (`IndividualInsolvency`,
+  `AsyncIndividualInsolvency`) and `screen_company()`: the API deleted
+  `/v1/individual-insolvency/screen-company`.
+- **Breaking:** `news.status()`: `/v1/news/status` is no longer served.
+- **Breaking:** `client.docs` (`Docs`, `AsyncDocs`) and `docs.ask()`: `POST /v1/docs/ask` is
+  hidden from the public schema and needs a signed-in browser user.
+- **Breaking:** the `fca_frn` parameter on `analysis.company()` and `reports.data()`, and
+  the `fca` context key. FCA Register data is for signed-in website sessions only (FCA
+  terms). API callers get FCA results through `kyc.assess(confirmed_fca_frn=...)`, which
+  returns them in the assessment's `fca_summary`.
+- **Breaking:** the `Assessment.vat_summary` and `Assessment.individual_insolvency_summary`
+  fields. The backend no longer sends them, so they always read as empty, which looked like
+  "nothing found". A payload that still carries them parses fine; the values are on `raw`.
+- `individual_insolvency` is no longer a documented `reports.data()` section (the backend
+  drops it silently).
+
+### Changed
+
+- Docs for `analysis.company()` and `reports.data()` now name `context.adverse_media_review`;
+  the old `context.adverse_media` key is silently ignored. The `reports.data()` default
+  sections are `assessment`, `company_data`, `sanctions`.
+
 ## 0.11.0 — 2026-10-02
 
 ### Security

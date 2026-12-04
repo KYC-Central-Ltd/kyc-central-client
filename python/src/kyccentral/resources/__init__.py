@@ -6,7 +6,7 @@ the same method names and signatures, so porting code between
 matter of adding ``await``.
 """
 
-from .analysis import Analysis, AsyncAnalysis, AsyncDocs, Docs
+from .analysis import Analysis, AsyncAnalysis
 from .companies import AsyncCompanies, Companies
 from .kyc import (
     AsyncJobs,
@@ -20,23 +20,19 @@ from .kyc import (
 )
 from .registries import (
     AsyncCharity,
-    AsyncHmrcVat,
     AsyncJurisdictions,
     AsyncOffshoreJurisdictions,
     Charity,
-    HmrcVat,
     Jurisdictions,
     OffshoreJurisdictions,
 )
 from .reports import AsyncReports, Reports
 from .screening import (
     AsyncGleif,
-    AsyncIndividualInsolvency,
     AsyncNews,
     AsyncOffshoreLeaks,
     AsyncSanctions,
     Gleif,
-    IndividualInsolvency,
     News,
     OffshoreLeaks,
     Sanctions,
@@ -47,10 +43,7 @@ __all__ = [
     "AsyncAnalysis",
     "AsyncCharity",
     "AsyncCompanies",
-    "AsyncDocs",
     "AsyncGleif",
-    "AsyncHmrcVat",
-    "AsyncIndividualInsolvency",
     "AsyncJobs",
     "AsyncJurisdictions",
     "AsyncKyc",
@@ -63,10 +56,7 @@ __all__ = [
     "AsyncSanctions",
     "Charity",
     "Companies",
-    "Docs",
     "Gleif",
-    "HmrcVat",
-    "IndividualInsolvency",
     "Jobs",
     "Jurisdictions",
     "Kyc",

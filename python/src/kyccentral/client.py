@@ -84,20 +84,14 @@ class KYCCentral:
         self.offshore_leaks = _r.OffshoreLeaks(self._transport)
         #: GLEIF LEI and parent-chain lookups.
         self.gleif = _r.Gleif(self._transport)
-        #: Individual Insolvency Register screening.
-        self.individual_insolvency = _r.IndividualInsolvency(self._transport)
         #: Charity Commission lookups.
         self.charity = _r.Charity(self._transport)
-        #: HMRC VAT registration lookups.
-        self.hmrc_vat = _r.HmrcVat(self._transport)
         #: FATF jurisdiction reference data.
         self.jurisdictions = _r.Jurisdictions(self._transport)
         #: Offshore jurisdiction reference data.
         self.offshore_jurisdictions = _r.OffshoreJurisdictions(self._transport)
         #: AI-written analysis. Professional plan.
         self.analysis = _r.Analysis(self._transport)
-        #: Product documentation assistant.
-        self.docs = _r.Docs(self._transport)
         #: Full report data as JSON. Requires an API key.
         self.reports = _r.Reports(self._transport)
 
@@ -185,13 +179,10 @@ class AsyncKYCCentral:
         self.news = _r.AsyncNews(self._transport)
         self.offshore_leaks = _r.AsyncOffshoreLeaks(self._transport)
         self.gleif = _r.AsyncGleif(self._transport)
-        self.individual_insolvency = _r.AsyncIndividualInsolvency(self._transport)
         self.charity = _r.AsyncCharity(self._transport)
-        self.hmrc_vat = _r.AsyncHmrcVat(self._transport)
         self.jurisdictions = _r.AsyncJurisdictions(self._transport)
         self.offshore_jurisdictions = _r.AsyncOffshoreJurisdictions(self._transport)
         self.analysis = _r.AsyncAnalysis(self._transport)
-        self.docs = _r.AsyncDocs(self._transport)
         self.reports = _r.AsyncReports(self._transport)
 
     @property

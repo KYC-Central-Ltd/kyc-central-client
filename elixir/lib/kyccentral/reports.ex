@@ -19,7 +19,7 @@ defmodule KYCCentral.Reports do
   ## Options
 
     * `:sections` — any of `assessment`, `company_data`, `filings`,
-      `disqualifications`, `fca`, `gleif`, `individual_insolvency`,
+      `disqualifications`, `fca`, `gleif`,
       `confirmation_statements`, `sanctions`, `adverse_media`, `ai_analysis`,
       `offshore_leaks`. Defaults to `assessment`, `company_data`, `sanctions`.
       Leave out `ai_analysis` for a report with no AI-written content. A list of
@@ -28,12 +28,15 @@ defmodule KYCCentral.Reports do
       deduplicated. A list of strings is sent comma-joined; a binary is sent
       unchanged.
     * `:ai_provider` — override the AI provider.
-    * `:fca_frn` — a confirmed FCA firm reference number. Once given, the FCA
-      lookup becomes a required check.
     * `:context` — a map of the analyst's confirmations, sent as-is. Its
       `accepted_gaps` (with `accepted_gaps_at`, no more than 24 hours old) lists
       `sanctions` / `adverse_media` / `offshore_leaks` checks to proceed without
       if they are unavailable; those come back under `generated_without`.
+      Adverse-media confirmations go under `adverse_media_review`; the older
+      `adverse_media` key is silently ignored. FCA Register data is for signed-in
+      website sessions only; API callers get FCA results from
+      `KYCCentral.KYC.assess/3` with `:confirmed_fca_frn`, returned in the
+      assessment's `fca_summary`.
     * `:receive_timeout` — timeout in milliseconds for this call. Defaults to 120
       seconds, or the client's `:receive_timeout` if that is longer. Must be a
       positive integer.
@@ -46,7 +49,6 @@ defmodule KYCCentral.Reports do
         |> put_optional("sections", comma_joined(opts[:sections]))
         |> put_optional("rule_set_ids", comma_joined(opts[:rule_set_ids]))
         |> put_optional("ai_provider", opts[:ai_provider])
-        |> put_optional("fca_frn", opts[:fca_frn])
         |> put_optional("context", opts[:context])
 
       Transport.request(client, :post, "/billing/report-data",

@@ -29,11 +29,14 @@ defmodule KYCCentral.Analysis do
       `"gemini"`. Defaults to whichever the API is configured with.
     * `:sections` — restrict the write-up to named sections. At most
       #{@max_sections}.
-    * `:fca_frn` — FCA Firm Reference Number, when the company is regulated and
-      you already know it.
     * `:context` — evidence gathered elsewhere (confirmed screening hits,
       selected filings, analyst-confirmed identity links) folded into the prompt,
       so the analysis reflects your review rather than raw unconfirmed matches.
+      Adverse-media confirmations go under `adverse_media_review`; the older
+      `adverse_media` key is silently ignored. FCA Register data is not available
+      here (it is for signed-in website sessions only); API callers get FCA results
+      from `KYCCentral.KYC.assess/3` with `:confirmed_fca_frn`, returned in the
+      assessment's `fca_summary`.
     * `:receive_timeout` — timeout in milliseconds for this call. Defaults to 120
       seconds, or the client's `:receive_timeout` if that is longer. Must be a
       positive integer.
@@ -47,7 +50,6 @@ defmodule KYCCentral.Analysis do
         |> put_optional("rule_set_id", opts[:rule_set_id])
         |> put_optional("provider", opts[:provider])
         |> put_optional("sections", sections)
-        |> put_optional("fca_frn", opts[:fca_frn])
         |> put_optional("context", opts[:context])
 
       Transport.request(client, :post, "/analysis/company", body: body, receive_timeout: timeout)
@@ -178,49 +180,4 @@ defmodule KYCCentral.Analysis do
 
   defp put_optional(body, _key, nil), do: body
   defp put_optional(body, key, value), do: Map.put(body, key, value)
-end
-
-defmodule KYCCentral.Docs do
-  @moduledoc "Ask questions about the product in natural language."
-
-  alias KYCCentral.{Error, Transport}
-
-  @max_history 12
-
-  @doc """
-  Ask the documentation assistant a question.
-
-  ## Options
-
-    * `:history` — prior turns for follow-up questions, at most #{@max_history},
-      each `%{role: "user" | "assistant", content: "..."}`.
-    * `:receive_timeout` — timeout in milliseconds for this call. Defaults to 120
-      seconds, or the client's `:receive_timeout` if that is longer. Must be a
-      positive integer.
-  """
-  @spec ask(KYCCentral.t(), String.t(), keyword()) :: {:ok, map()} | {:error, Error.t()}
-  def ask(client, message, opts \\ []) do
-    history = opts[:history] || []
-    timeout = Transport.ai_receive_timeout(client, opts)
-
-    cond do
-      not is_binary(message) or String.trim(message) == "" ->
-        {:error, Error.invalid_argument("message must be a non-empty string")}
-
-      length(history) > @max_history ->
-        {:error,
-         Error.invalid_argument(
-           ":history accepts at most #{@max_history} turns, got #{length(history)}"
-         )}
-
-      match?({:error, _}, timeout) ->
-        timeout
-
-      true ->
-        {:ok, timeout} = timeout
-        body = %{"message" => message}
-        body = if history == [], do: body, else: Map.put(body, "history", history)
-        Transport.request(client, :post, "/docs/ask", body: body, receive_timeout: timeout)
-    end
-  end
 end

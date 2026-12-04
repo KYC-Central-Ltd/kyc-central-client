@@ -40,24 +40,6 @@ export class Charity {
   }
 }
 
-/** HMRC VAT registration lookups. */
-export class HmrcVat {
-  constructor(private readonly transport: Transport) {}
-
-  /** Whether HMRC VAT lookups are configured. */
-  async status(options: CallOptions = {}): Promise<JsonObject> {
-    return this.transport.get('/hmrc-vat/status', options);
-  }
-
-  /** Check a UK VAT registration number, with or without the `GB` prefix. */
-  async check(vatNumber: string, options: CallOptions = {}): Promise<JsonObject> {
-    return this.transport.get('/hmrc-vat/check', {
-      params: { vat_number: vatNumber },
-      signal: options.signal,
-    });
-  }
-}
-
 /**
  * FATF high-risk and increased-monitoring jurisdiction reference data.
  *

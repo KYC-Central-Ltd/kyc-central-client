@@ -91,19 +91,12 @@ from .conftest import BASE_URL
         (lambda c: c.sanctions.status(), "GET", "/v1/sanctions/status"),
         (lambda c: c.sanctions.meta(), "GET", "/v1/sanctions/meta"),
         (lambda c: c.sanctions.entities(), "GET", "/v1/sanctions/entities"),
-        (lambda c: c.news.status(), "GET", "/v1/news/status"),
         (lambda c: c.offshore_leaks.status(), "GET", "/v1/offshore-leaks/status"),
         (lambda c: c.offshore_leaks.node("n1"), "GET", "/v1/offshore-leaks/node/n1"),
         (lambda c: c.gleif.company("00445790"), "GET", "/v1/gleif/company"),
-        (
-            lambda c: c.individual_insolvency.screen_company("00445790"),
-            "GET",
-            "/v1/individual-insolvency/screen-company",
-        ),
         (lambda c: c.charity.status(), "GET", "/v1/charity/status"),
         (lambda c: c.charity.get("1234"), "GET", "/v1/charity/charity/1234"),
         (lambda c: c.charity.trustees("1234"), "GET", "/v1/charity/charity/1234/trustees"),
-        (lambda c: c.hmrc_vat.status(), "GET", "/v1/hmrc-vat/status"),
         (lambda c: c.analysis.status(), "GET", "/v1/analysis/status"),
         (
             lambda c: c.companies.extract_charge_registration("00445790", "094462310004"),
@@ -193,13 +186,6 @@ def test_analysis_company_body(client: KYCCentral) -> None:
 def test_analysis_filing_extract_validates_mode(client: KYCCentral) -> None:
     with pytest.raises(ValueError, match="mode must be one of"):
         client.analysis.filing_extract("00445790", "tx1", mode="summarise")
-
-
-def test_docs_ask_validates_input(client: KYCCentral) -> None:
-    with pytest.raises(ValueError, match="non-empty"):
-        client.docs.ask("   ")
-    with pytest.raises(ValueError, match="at most 12"):
-        client.docs.ask("hi", history=[{"role": "user", "content": "x"}] * 13)
 
 
 @respx.mock
@@ -297,7 +283,6 @@ def test_reports_data_body(client: KYCCentral) -> None:
         sections=["assessment", "sanctions"],
         rule_set_ids="quick",
         ai_provider="claude",
-        fca_frn="123456",
         context={"accepted_gaps": ["sanctions"]},
     )
     assert json.loads(route.calls[1].request.content) == {
@@ -305,7 +290,6 @@ def test_reports_data_body(client: KYCCentral) -> None:
         "sections": "assessment,sanctions",
         "rule_set_ids": "quick",
         "ai_provider": "claude",
-        "fca_frn": "123456",
         "context": {"accepted_gaps": ["sanctions"]},
     }
 
@@ -416,11 +400,10 @@ def _ai_calls(c):
             lambda **kw: c.analysis.charge_registration("1", "k1", **kw),
         ),
         ("/v1/billing/report-data", lambda **kw: c.reports.data("1", **kw)),
-        ("/v1/docs/ask", lambda **kw: c.docs.ask("hi", **kw)),
     ]
 
 
-@pytest.mark.parametrize("index", range(6))
+@pytest.mark.parametrize("index", range(5))
 @respx.mock
 def test_ai_endpoints_default_to_120s_and_accept_overrides(index: int) -> None:
     with KYCCentral(api_key="k", base_url=BASE_URL) as default_client:
@@ -454,20 +437,22 @@ def test_non_ai_posts_keep_the_client_timeout() -> None:
 @pytest.mark.asyncio
 @respx.mock
 async def test_async_ai_endpoints_timeout() -> None:
-    route = respx.post(f"{BASE_URL}/v1/docs/ask").mock(return_value=httpx.Response(200, json={}))
+    route = respx.post(f"{BASE_URL}/v1/analysis/adverse-media-overview").mock(
+        return_value=httpx.Response(200, json={})
+    )
     comp = respx.post(f"{BASE_URL}/v1/analysis/company").mock(
         return_value=httpx.Response(200, json={})
     )
     async with AsyncKYCCentral(api_key="k", base_url=BASE_URL) as client:
-        await client.docs.ask("hi")
+        await client.analysis.adverse_media_overview("1")
         assert _read_timeout(route) == 120.0
         await client.analysis.company("1", timeout=7.0)
         assert _read_timeout(comp) == 7.0
         with pytest.raises(ValueError, match="timeout"):
-            await client.docs.ask("hi", timeout=0)
+            await client.analysis.adverse_media_overview("1", timeout=0)
         with pytest.raises(ValueError, match="timeout"):
             await client.analysis.filing_extract("1", "tx", timeout=-1)
     assert route.call_count == 1
     async with AsyncKYCCentral(api_key="k", base_url=BASE_URL, timeout=300.0) as big:
-        await big.docs.ask("hi")
+        await big.analysis.adverse_media_overview("1")
         assert route.calls[-1].request.extensions["timeout"]["read"] == 300.0

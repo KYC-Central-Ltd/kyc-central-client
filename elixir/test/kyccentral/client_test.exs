@@ -198,7 +198,7 @@ defmodule KYCCentral.ClientTest do
       {client, agent} =
         Stub.sequence_client([{:error, :timeout}, Stub.json(%{"ok" => true})], max_retries: 2)
 
-      assert {:error, %Error{kind: :timeout}} = KYCCentral.Docs.ask(client, "hi")
+      assert {:error, %Error{kind: :timeout}} = KYCCentral.Analysis.company(client, "00445790")
       assert Stub.call_count(agent) == 1
     end
 
@@ -209,7 +209,7 @@ defmodule KYCCentral.ClientTest do
       {client, agent} =
         Stub.sequence_client([{:error, refused}, Stub.json(%{"ok" => true})], max_retries: 2)
 
-      assert {:ok, %{"ok" => true}} = KYCCentral.Docs.ask(client, "hi")
+      assert {:ok, %{"ok" => true}} = KYCCentral.Analysis.company(client, "00445790")
       assert Stub.call_count(agent) == 2
     end
 
@@ -219,7 +219,7 @@ defmodule KYCCentral.ClientTest do
       {client, agent} =
         Stub.sequence_client([{:error, reason}, Stub.json(%{"ok" => true})], max_retries: 2)
 
-      assert {:error, %Error{kind: :timeout}} = KYCCentral.Docs.ask(client, "hi")
+      assert {:error, %Error{kind: :timeout}} = KYCCentral.Analysis.company(client, "00445790")
       assert Stub.call_count(agent) == 1
     end
 
@@ -227,7 +227,7 @@ defmodule KYCCentral.ClientTest do
       {client, agent} =
         Stub.sequence_client([{:error, :closed}, Stub.json(%{"ok" => true})], max_retries: 2)
 
-      assert {:error, %Error{kind: :connection}} = KYCCentral.Docs.ask(client, "hi")
+      assert {:error, %Error{kind: :connection}} = KYCCentral.Analysis.company(client, "00445790")
       assert Stub.call_count(agent) == 1
     end
 
@@ -238,7 +238,7 @@ defmodule KYCCentral.ClientTest do
           max_retries: 2
         )
 
-      assert {:error, %Error{status: 502}} = KYCCentral.Docs.ask(client, "hi")
+      assert {:error, %Error{status: 502}} = KYCCentral.Analysis.company(client, "00445790")
       assert Stub.call_count(agent) == 1
     end
 
@@ -248,7 +248,7 @@ defmodule KYCCentral.ClientTest do
       {client, agent} =
         Stub.sequence_client([busy, Stub.json(%{"ok" => true})], max_retries: 2)
 
-      assert {:ok, %{"ok" => true}} = KYCCentral.Docs.ask(client, "hi")
+      assert {:ok, %{"ok" => true}} = KYCCentral.Analysis.company(client, "00445790")
       assert Stub.call_count(agent) == 2
     end
 
@@ -259,7 +259,9 @@ defmodule KYCCentral.ClientTest do
           max_retries: 2
         )
 
-      assert {:error, %Error{kind: :service_unavailable}} = KYCCentral.Docs.ask(client, "hi")
+      assert {:error, %Error{kind: :service_unavailable}} =
+               KYCCentral.Analysis.company(client, "00445790")
+
       assert Stub.call_count(agent) == 1
     end
 

@@ -41,24 +41,6 @@ defmodule KYCCentral.Charity do
   end
 end
 
-defmodule KYCCentral.HMRCVat do
-  @moduledoc "HMRC VAT registration lookups."
-
-  alias KYCCentral.{Error, Transport}
-
-  @type result :: {:ok, map()} | {:error, Error.t()}
-
-  @doc "Whether HMRC VAT lookups are configured."
-  @spec status(KYCCentral.t()) :: result()
-  def status(client), do: Transport.request(client, :get, "/hmrc-vat/status")
-
-  @doc "Check a UK VAT registration number, with or without the `GB` prefix."
-  @spec check(KYCCentral.t(), String.t()) :: result()
-  def check(client, vat_number) do
-    Transport.request(client, :get, "/hmrc-vat/check", params: [vat_number: vat_number])
-  end
-end
-
 defmodule KYCCentral.Jurisdictions do
   @moduledoc """
   FATF high-risk and increased-monitoring jurisdiction reference data.

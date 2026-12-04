@@ -85,16 +85,14 @@ defmodule KYCCentral.MixProject do
           KYCCentral.Sanctions,
           KYCCentral.News,
           KYCCentral.OffshoreLeaks,
-          KYCCentral.GLEIF,
-          KYCCentral.IndividualInsolvency
+          KYCCentral.GLEIF
         ],
         "Registries and reference data": [
           KYCCentral.Charity,
-          KYCCentral.HMRCVat,
           KYCCentral.Jurisdictions,
           KYCCentral.OffshoreJurisdictions
         ],
-        AI: [KYCCentral.Analysis, KYCCentral.Docs],
+        AI: [KYCCentral.Analysis],
         Reports: [KYCCentral.Reports]
       ]
     ]

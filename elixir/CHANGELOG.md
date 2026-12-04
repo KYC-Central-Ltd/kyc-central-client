@@ -7,6 +7,32 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+### Removed
+
+- **Breaking.** `KYCCentral.HMRCVat` (`status/1`, `check/2`): the `/v1/hmrc-vat/*` routes
+  were deleted from the API.
+- **Breaking.** `KYCCentral.IndividualInsolvency` (`screen_company/2`): the
+  `/v1/individual-insolvency/screen-company` route was deleted.
+- **Breaking.** `News.status/1`: `/v1/news/status` is no longer served.
+- **Breaking.** `KYCCentral.Docs` (`ask/3`, `POST /v1/docs/ask`): the route is now hidden
+  from the schema and needs a signed-in browser user.
+- **Breaking.** The `:fca_frn` option of `Analysis.company/3` and `Reports.data/3`, and
+  the `fca` context key. FCA Register data is for signed-in website sessions only (FCA
+  terms). API callers get FCA results from `KYC.assess/3` with `:confirmed_fca_frn`,
+  returned in the assessment's `fca_summary`.
+- **Breaking.** The `:vat_summary` and `:individual_insolvency_summary` fields of
+  `KYCCentral.Assessment`. The backend no longer sends them, so they always read as
+  empty, which looks like "nothing found". A payload that still carries them parses
+  fine; the values are reachable on `:raw` only.
+- `individual_insolvency` from the documented `Reports.data/3` `:sections`; the backend
+  now drops it silently. The default sections are `assessment`, `company_data` and
+  `sanctions`.
+
+### Fixed
+
+- Docs for `Reports.data/3` and `Analysis.company/3` now name `context.adverse_media_review`;
+  the old `context.adverse_media` key is silently ignored by the API.
+
 ## 0.11.0 — 2026-10-02
 
 ### Security

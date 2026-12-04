@@ -1,4 +1,4 @@
-/** AI analysis endpoints and the product documentation assistant. */
+/** AI analysis endpoints. */
 
 import { AI_TIMEOUT_MS, trimChargeKey, type Transport } from '../transport.js';
 import type { JsonObject } from '../types.js';
@@ -23,12 +23,13 @@ export interface AnalyseCompanyOptions extends AICallOptions {
   provider?: string;
   /** Restrict the write-up to named sections. At most 50. */
   sections?: string[];
-  /** FCA Firm Reference Number, when the company is regulated and you know it. */
-  fcaFrn?: string;
   /**
    * Evidence gathered elsewhere — confirmed screening hits, selected filings,
    * analyst-confirmed identity links — folded into the prompt so the analysis
-   * reflects your review rather than raw unconfirmed matches.
+   * reflects your review rather than raw unconfirmed matches. Adverse-media
+   * confirmations go under `adverse_media_review` (the old `adverse_media` key is
+   * silently ignored). There is no FCA key: FCA Register data is for signed-in
+   * website sessions only; use `kyc.assess({ confirmedFcaFrn })` and read `fcaSummary`.
    */
   context?: JsonObject;
 }
@@ -48,17 +49,6 @@ export interface FilingExtractOptions extends AICallOptions {
   /** `"extract"` pulls structured data out; `"verify"` checks an existing extraction. */
   mode?: FilingExtractMode;
   provider?: string;
-}
-
-/** One prior turn of a documentation-assistant conversation. */
-export interface DocsTurn {
-  role: 'user' | 'assistant';
-  content: string;
-}
-
-export interface DocsAskOptions extends AICallOptions {
-  /** Prior turns for follow-up questions. At most 12. */
-  history?: DocsTurn[];
 }
 
 /** `signal` plus the effective timeout: the per-call value, else max(client, 120 s). */
@@ -102,7 +92,6 @@ export class Analysis {
       }
       body.sections = options.sections;
     }
-    if (options.fcaFrn !== undefined) body.fca_frn = options.fcaFrn;
     if (options.context !== undefined) body.context = options.context;
 
     return this.transport.post('/analysis/company', {
@@ -177,25 +166,5 @@ export class Analysis {
       body,
       ...aiRequest(this.transport, options),
     });
-  }
-}
-
-/** Ask questions about the product in natural language. */
-export class Docs {
-  constructor(private readonly transport: Transport) {}
-
-  /** Ask the documentation assistant a question. Up to 2,000 characters. */
-  async ask(message: string, options: DocsAskOptions = {}): Promise<JsonObject> {
-    if (!message || !message.trim()) {
-      throw new TypeError('message must be a non-empty string');
-    }
-    const body: JsonObject = { message };
-    if (options.history?.length) {
-      if (options.history.length > 12) {
-        throw new TypeError(`history accepts at most 12 turns, got ${options.history.length}`);
-      }
-      body.history = options.history;
-    }
-    return this.transport.post('/docs/ask', { body, ...aiRequest(this.transport, options) });
   }
 }

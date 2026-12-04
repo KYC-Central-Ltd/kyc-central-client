@@ -7,7 +7,7 @@ import { aiRequest, type AICallOptions } from './analysis.js';
 export interface ReportDataOptions extends AICallOptions {
   /**
    * Any of `assessment`, `company_data`, `filings`, `disqualifications`, `fca`,
-   * `gleif`, `individual_insolvency`, `confirmation_statements`, `sanctions`,
+   * `gleif`, `confirmation_statements`, `sanctions`,
    * `adverse_media`, `ai_analysis`, `offshore_leaks`. Defaults to `assessment`,
    * `company_data`, `sanctions`. Leave out `ai_analysis` for a report with no
    * AI-written content. An array is sent comma-joined.
@@ -17,13 +17,13 @@ export interface ReportDataOptions extends AICallOptions {
   ruleSetIds?: string | string[];
   /** Override the AI provider. */
   aiProvider?: string;
-  /** A confirmed FCA firm reference number. Once given, the FCA lookup becomes a required check. */
-  fcaFrn?: string;
   /**
    * The analyst's confirmations. Its `accepted_gaps` (with `accepted_gaps_at`, no
    * more than 24 hours old) lists `sanctions` / `adverse_media` / `offshore_leaks`
    * checks to proceed without if they are unavailable; those come back under
-   * `generated_without`.
+   * `generated_without`. Adverse-media confirmations go under `adverse_media_review`
+   * (the old `adverse_media` key is silently ignored). There is no FCA key: use
+   * `kyc.assess({ confirmedFcaFrn })` and read `fcaSummary` for FCA results.
    */
   context?: JsonObject;
 }
@@ -57,7 +57,6 @@ export class Reports {
     const ruleSetIds = commaJoined(options.ruleSetIds);
     if (ruleSetIds !== undefined) body.rule_set_ids = ruleSetIds;
     if (options.aiProvider !== undefined) body.ai_provider = options.aiProvider;
-    if (options.fcaFrn !== undefined) body.fca_frn = options.fcaFrn;
     if (options.context !== undefined) body.context = options.context;
 
     return this.transport.post('/billing/report-data', {

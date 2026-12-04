@@ -1,4 +1,4 @@
-/** Screening sources: sanctions, adverse media, offshore leaks, GLEIF, insolvency. */
+/** Screening sources: sanctions, adverse media, offshore leaks, GLEIF. */
 
 import { namesBody, seg, type Transport } from '../transport.js';
 import type { JsonObject } from '../types.js';
@@ -124,11 +124,6 @@ export class Sanctions {
 export class News {
   constructor(private readonly transport: Transport) {}
 
-  /** Whether adverse media search is configured and available. */
-  async status(options: CallOptions = {}): Promise<JsonObject> {
-    return this.transport.get('/news/status', options);
-  }
-
   /**
    * Search adverse media for a batch of names.
    *
@@ -209,19 +204,6 @@ export class Gleif {
   /** The company's LEI record and its direct and ultimate parents. */
   async company(companyNumber: string, options: CallOptions = {}): Promise<JsonObject> {
     return this.transport.get('/gleif/company', {
-      params: { company_number: seg(companyNumber, 'companyNumber') },
-      signal: options.signal,
-    });
-  }
-}
-
-/** Insolvency Service Individual Insolvency Register screening. */
-export class IndividualInsolvency {
-  constructor(private readonly transport: Transport) {}
-
-  /** Check a company's officers and PSCs for personal insolvency records. */
-  async screenCompany(companyNumber: string, options: CallOptions = {}): Promise<JsonObject> {
-    return this.transport.get('/individual-insolvency/screen-company', {
       params: { company_number: seg(companyNumber, 'companyNumber') },
       signal: options.signal,
     });

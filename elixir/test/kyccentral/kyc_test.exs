@@ -46,6 +46,20 @@ defmodule KYCCentral.KYCTest do
                ["COMPANY_NOT_ACTIVE"]
     end
 
+    test "a payload still carrying vat_summary parses; the value is on raw only" do
+      payload =
+        Stub.assessment_payload()
+        |> Map.put("vat_summary", %{"registered" => true})
+        |> Map.put("individual_insolvency_summary", %{"found" => false})
+
+      {client, _agent} = Stub.client([Stub.json(payload)])
+
+      assert {:ok, %Assessment{} = assessment} = KYCCentral.KYC.assess(client, "00445790")
+      refute Map.has_key?(assessment, :vat_summary)
+      refute Map.has_key?(assessment, :individual_insolvency_summary)
+      assert assessment.raw["vat_summary"] == %{"registered" => true}
+    end
+
     test "marks assessments affected by an upstream timeout as partial" do
       payload = Map.put(Stub.assessment_payload(), "timed_out_services", ["sanctions"])
       {client, _agent} = Stub.client([Stub.json(payload)])

@@ -93,8 +93,6 @@ export type {
   AdverseMediaOverviewOptions,
   AnalyseCompanyOptions,
   ChargeRegistrationOptions,
-  DocsAskOptions,
-  DocsTurn,
   FilingExtractMode,
   FilingExtractOptions,
 } from './resources/analysis.js';

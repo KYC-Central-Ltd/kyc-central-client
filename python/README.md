@@ -15,8 +15,7 @@
 
 ---
 
-Screen a UK company against Companies House, the FCA Register, GLEIF, the Insolvency
-Service, OFAC / UN / UK / EU sanctions lists, adverse media and the ICIJ Offshore Leaks
+Screen a UK company against Companies House, the FCA Register, GLEIF, OFAC / UN / UK / EU sanctions lists, adverse media and the ICIJ Offshore Leaks
 database — then run a configurable rule engine over the result and get back a structured
 list of risk flags.
 
@@ -189,7 +188,9 @@ assessment = client.kyc.assess(
 
 The same call takes confirmed identity links (`confirmed_psc_shareholder_links` and
 `confirmed_officer_company_links`) and the company's FCA status (`confirmed_fca_frn`, or
-`fca_not_applicable=True`).
+`fca_not_applicable=True`). FCA Register data is for signed-in website sessions only, so
+API callers get FCA results through `confirmed_fca_frn`, which returns them in the
+assessment's `fca_summary`.
 
 ### Queued assessments are handled for you
 
@@ -281,7 +282,7 @@ POSTs are retried only when the connection was never established, or on 429/503 
 404 and 422 are never retried — they will not become true on a second attempt.
 
 The AI endpoints (`analysis.company`, `analysis.adverse_media_overview`,
-`analysis.filing_extract`, `docs.ask`) wait up to 120 seconds by default, or the client
+`analysis.filing_extract`, `analysis.charge_registration`, `reports.data`) wait up to 120 seconds by default, or the client
 timeout if that is longer. Override it per call:
 
 ```python
@@ -385,7 +386,6 @@ request — cheaper than six separate calls.
 | `sanctions.screen(name, …)` | `GET /sanctions/screen` |
 | `sanctions.screen_names([…])` | `POST /sanctions/screen-names` |
 | `sanctions.entities(…)` | `GET /sanctions/entities` |
-| `news.status()` | `GET /news/status` |
 | `news.search_names([…])` **Professional** | `POST /news/search-names` |
 | `news.search_entities([…])` **Professional** | `POST /news/search-entities` |
 | `news.screen_company(n)` **Professional** | `GET /news/screen-company` |
@@ -399,18 +399,15 @@ Financial Sanctions Files.
 </details>
 
 <details>
-<summary><b>Registries</b> — <code>client.gleif</code>, <code>client.individual_insolvency</code>, <code>client.charity</code>, <code>client.hmrc_vat</code></summary>
+<summary><b>Registries</b> — <code>client.gleif</code>, <code>client.charity</code></summary>
 
 | Method | Endpoint |
 |---|---|
 | `gleif.company(n)` | `GET /gleif/company` |
-| `individual_insolvency.screen_company(n)` | `GET /individual-insolvency/screen-company` |
 | `charity.status()` | `GET /charity/status` |
 | `charity.search(q)` | `GET /charity/search` |
 | `charity.get(regno, …)` | `GET /charity/charity/{regno}` |
 | `charity.trustees(regno)` | `GET /charity/charity/{regno}/trustees` |
-| `hmrc_vat.status()` | `GET /hmrc-vat/status` |
-| `hmrc_vat.check(vat_number)` | `GET /hmrc-vat/check` |
 </details>
 
 <details>
@@ -427,7 +424,7 @@ FATF listings are refreshed after each plenary (roughly February, June and Octob
 </details>
 
 <details>
-<summary><b>AI analysis and docs</b> — <code>client.analysis</code>, <code>client.docs</code></summary>
+<summary><b>AI analysis</b> — <code>client.analysis</code></summary>
 
 | Method | Endpoint |
 |---|---|
@@ -436,7 +433,6 @@ FATF listings are refreshed after each plenary (roughly February, June and Octob
 | `analysis.adverse_media_overview(n, …)` **Professional** | `POST /analysis/adverse-media-overview` |
 | `analysis.filing_extract(n, tx, …)` | `POST /analysis/filing-extract` |
 | `analysis.charge_registration(n, charge_key, …)` | `POST /analysis/charge-registration` |
-| `docs.ask(message, …)` | `POST /docs/ask` |
 </details>
 
 <details>

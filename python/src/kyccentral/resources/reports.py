@@ -27,7 +27,6 @@ def _report_data_body(
     sections: str | Sequence[str] | None,
     rule_set_ids: str | Sequence[str] | None,
     ai_provider: str | None,
-    fca_frn: str | None,
     context: Mapping[str, Any] | None,
 ) -> JSON:
     body: JSON = {"company_number": company_number}
@@ -39,8 +38,6 @@ def _report_data_body(
         body["rule_set_ids"] = joined_rule_sets
     if ai_provider is not None:
         body["ai_provider"] = ai_provider
-    if fca_frn is not None:
-        body["fca_frn"] = fca_frn
     if context is not None:
         body["context"] = dict(context)
     return body
@@ -56,7 +53,6 @@ class Reports(SyncResource):
         sections: str | Sequence[str] | None = None,
         rule_set_ids: str | Sequence[str] | None = None,
         ai_provider: str | None = None,
-        fca_frn: str | None = None,
         context: Mapping[str, Any] | None = None,
         timeout: float | None = None,
     ) -> JSON:
@@ -69,22 +65,23 @@ class Reports(SyncResource):
         Args:
             company_number: Companies House number to report on.
             sections: Any of ``assessment``, ``company_data``, ``filings``,
-                ``disqualifications``, ``fca``, ``gleif``,
-                ``individual_insolvency``, ``confirmation_statements``,
-                ``sanctions``, ``adverse_media``, ``ai_analysis``,
-                ``offshore_leaks``. Defaults to ``assessment``, ``company_data``,
+                ``disqualifications``, ``gleif``,
+                ``confirmation_statements``, ``sanctions``, ``adverse_media``,
+                ``ai_analysis``, ``offshore_leaks``. Defaults to ``assessment``, ``company_data``,
                 ``sanctions``. Leave out ``ai_analysis`` for a report with no
                 AI-written content. A list is sent comma-joined.
             rule_set_ids: Rule sets to run; their rules are combined and
                 deduplicated. A list is sent comma-joined.
             ai_provider: Override the AI provider.
-            fca_frn: A confirmed FCA firm reference number. Once given, the FCA
-                lookup becomes a required check.
             context: The analyst's confirmations. Its ``accepted_gaps`` (with
                 ``accepted_gaps_at``, no more than 24 hours old) lists
                 ``sanctions`` / ``adverse_media`` / ``offshore_leaks`` checks to
                 proceed without if they are unavailable; those come back under
-                ``generated_without``.
+                ``generated_without``. Adverse-media review decisions go under
+                ``adverse_media_review`` (the older ``adverse_media`` key is
+                silently ignored). There is no FCA key: FCA Register data is for
+                signed-in website sessions only, and API callers get FCA results
+                through ``kyc.assess(confirmed_fca_frn=...)``.
             timeout: Seconds to wait for this call. Defaults to 120, or the
                 client's timeout if that is longer.
 
@@ -97,9 +94,7 @@ class Reports(SyncResource):
         """
         return self._post(
             "/billing/report-data",
-            json=_report_data_body(
-                company_number, sections, rule_set_ids, ai_provider, fca_frn, context
-            ),
+            json=_report_data_body(company_number, sections, rule_set_ids, ai_provider, context),
             timeout=_resolve_ai_timeout(self._transport.config.timeout, timeout),
         )
 
@@ -114,15 +109,12 @@ class AsyncReports(AsyncResource):
         sections: str | Sequence[str] | None = None,
         rule_set_ids: str | Sequence[str] | None = None,
         ai_provider: str | None = None,
-        fca_frn: str | None = None,
         context: Mapping[str, Any] | None = None,
         timeout: float | None = None,
     ) -> JSON:
         """The full report as JSON instead of a PDF."""
         return await self._post(
             "/billing/report-data",
-            json=_report_data_body(
-                company_number, sections, rule_set_ids, ai_provider, fca_frn, context
-            ),
+            json=_report_data_body(company_number, sections, rule_set_ids, ai_provider, context),
             timeout=_resolve_ai_timeout(self._transport.config.timeout, timeout),
         )
