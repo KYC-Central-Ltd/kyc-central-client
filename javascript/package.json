@@ -45,7 +45,7 @@
   },
   "scripts": {
     "build": "tsup",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node node_modules/typescript-7/bin/tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
@@ -61,7 +61,8 @@
     "eslint": "^10.11.0",
     "prettier": "^3.4.2",
     "tsup": "^8.3.5",
-    "typescript": "^5.7.2",
+    "typescript": "^5.9.3",
+    "typescript-7": "npm:typescript@^7.0.2",
     "typescript-eslint": "^8.18.0",
     "vitest": "^5.0.3"
   },

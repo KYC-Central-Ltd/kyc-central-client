@@ -28,7 +28,7 @@ read that first.
 ```bash
 npm ci
 npm test               # vitest run, offline
-npm run typecheck      # tsc --noEmit
+npm run typecheck      # tsc --noEmit on TypeScript 7 (the typescript-7 alias)
 npm run lint           # eslint
 npm run format:check   # prettier (npm run format to fix)
 npm run build          # tsup → dist/ (ESM + CJS + .d.ts)
@@ -39,6 +39,9 @@ npm run build          # tsup → dist/ (ESM + CJS + .d.ts)
 - **Zero runtime dependencies.** Platform `fetch` only. The package must keep working
   on Node ≥ 22 (see `engines`), Deno, Bun, Workers and browsers. Guard any use of
   `process`, and feature-detect newer APIs.
+- **Two TypeScripts.** `typescript-7` (an npm alias) runs `npm run typecheck`;
+  `typescript` stays on 5.x because typescript-eslint and tsup's `.d.ts` build need the
+  compiler API that TypeScript 7 dropped. Don't bump `typescript` to 7 until both support it.
 - Imports use explicit `.js` extensions (ESM output).
 - Method names are camelCase mirrors of the Python/Elixir snake_case names; option
   objects use camelCase keys mapped to the API's snake_case query/body fields inside
