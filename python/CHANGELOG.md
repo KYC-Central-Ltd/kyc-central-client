@@ -52,9 +52,26 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `sources`, and the call takes `wait_seconds` (1 to 30). With it the response has a
   `status` of `done` or `pending`; finish a pending one with
   `news.search_entities_result(search_id)`. Bad values raise `ValueError`.
+- `RuleStatus.TO_REVIEW` (the rule fired, but every flag it raised is an unconfirmed
+  possible match awaiting an analyst; not counted as a failed check) and
+  `RuleStatus.UNKNOWN`.
+- `RuleResult.not_evaluated_kind`: a plain string (`pending_extraction`, `needs_plan`,
+  `unavailable`, `not_configured`, `not_run`, or `None`).
+- `Assessment.cached`, `scope`, `people_screening`, `people_screening_off` and
+  `lower_risk_factors`. `scope == "ch_only"` is a Companies House-only run whose other
+  screens were not run: not a clean result for them. `overseas_links_summary`,
+  `psc_chain_listed_top`, `officer_appointment_group_share` and `data_fetched_at_by_source`
+  stay on `raw`.
 - `kyccentral.PURPOSES`: the values accepted for `purpose` on screening calls.
 
 ### Changed
+
+- **Behaviour change:** an unrecognised or missing rule status now maps to
+  `RuleStatus.UNKNOWN` instead of `NOT_EVALUATED`, matching how unknown severities fail
+  safe. Code that treated `NOT_EVALUATED` as the catch-all should handle `UNKNOWN`.
+- `Assessment.is_partial` is unchanged: `scope == "ch_only"` and `people_screening_off` are
+  not counted as partial, but they still mean those screens did not run. The docstrings
+  for `is_partial` and `is_clear` say so; `is_clear` only means no flags were raised.
 
 - **Behaviour change in the API:** `kyc.assess()` no longer checks the FCA register by
   default. It needs `confirmed_fca_frn` or `"fca"` in `sector_registries`;

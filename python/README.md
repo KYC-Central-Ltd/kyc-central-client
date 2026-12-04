@@ -126,7 +126,7 @@ assessment.data_fetched_at  # how fresh the underlying registry data is
 Convenience accessors keep the common checks short:
 
 ```python
-assessment.is_clear  # no flags at all
+assessment.is_clear  # no flags were raised (not: every screen ran)
 assessment.critical_flags  # blockers
 assessment.flags_at_or_above(RiskLevel.HIGH)  # by severity
 assessment.has_flag("ACCOUNTS_OVERDUE")  # by code
@@ -140,6 +140,13 @@ for flag in assessment:
 Severities are `RiskLevel.LOW`, `MEDIUM`, `HIGH` and `CRITICAL`, plus `RiskLevel.UNKNOWN` for a
 value this client version does not recognise. `UNKNOWN` ranks above `CRITICAL`, so it is never
 filtered out by `flags_at_or_above`; the original string is on `flag.raw`.
+
+Each rule result has a `status`: `RuleStatus.PASSED`, `FAILED`, `TO_REVIEW` (the rule
+fired, but every flag it raised is an unconfirmed possible match awaiting an analyst, so it
+is not counted as a failed check), `NOT_EVALUATED` or `UNKNOWN`. A status this client version
+does not recognise, or a missing one, is `UNKNOWN`, never `NOT_EVALUATED`. A `NOT_EVALUATED`
+rule carries `not_evaluated_kind`: `pending_extraction` (re-run shortly), `needs_plan`,
+`unavailable`, `not_configured`, `not_run` or `None`.
 
 The evidence each rule was judged against is on the `*_summary` attributes —
 `officers_summary`, `psc_summary`, `sanctions_summary`, `charges_summary` and so on —
@@ -163,6 +170,25 @@ if assessment.is_partial:
 
 **Treat `is_partial` as "not yet screened", not "clean".** An absent flag from a source
 that timed out is not evidence of absence.
+
+`is_partial` does not change for two cases that describe what was asked for rather than
+what failed, but both still mean an absent flag is not a clean result. Check them too:
+
+- `assessment.scope == "ch_only"` is a Companies House-only run. Sanctions, adverse media,
+  FCA, GLEIF and Offshore Leaks were **not run**, and their summaries are
+  `{"available": False, "not_run": True}`. Not a clean result for those screens.
+- `assessment.people_screening_off` is true when no individual was screened (a
+  company-level result). `assessment.people_screening` is
+  `{"roles": [...], "declaration_id": ...}`, and a role missing from `roles`
+  (`officers_pscs`, `charge_holders`, `overseas_owners`) means those people were shown,
+  not screened.
+
+Other typed fields: `assessment.cached` is true when the result came from the cache
+(`checked_at` is then the original run's time), and `assessment.lower_risk_factors` lists
+non-scoring MLR 2017 reg 37(3) factors as `{code, title, since, text}`. They never change
+`risk_level`, and whether simplified due diligence applies is your decision.
+`overseas_links_summary`, `psc_chain_listed_top`, `officer_appointment_group_share` and
+`data_fetched_at_by_source` are on `assessment.raw`.
 
 ### Confirming and dismissing noisy matches
 

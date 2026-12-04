@@ -133,7 +133,26 @@ assessment.flags; // [{ code: "ACCOUNTS_OVERDUE", severity: "high", description,
 assessment.ruleResults; // every rule, including the ones that passed (each has `raw` too)
 assessment.checkedAt; // when this assessment ran
 assessment.dataFetchedAt; // how fresh the underlying registry data is
+assessment.cached; // true when served from the result cache (checkedAt is the original run)
+assessment.scope; // "full", or "ch_only" for a Companies House-only run
+assessment.peopleScreening; // { roles: [...], declaration_id } - which people were screened
+assessment.peopleScreeningOff; // true when no individual was screened
+assessment.lowerRiskFactors; // non-scoring MLR 2017 reg 37(3) factors; never change riskLevel
 ```
+
+`overseas_links_summary`, `psc_chain_listed_top`, `officer_appointment_group_share` and
+`data_fetched_at_by_source` are not modelled; read them from `assessment.raw`.
+
+A rule's `status` is `'passed'`, `'failed'`, `'not_evaluated'`, `'to_review'` or
+`'unknown'`. `'to_review'` means the rule fired, but every flag it raised is an
+unconfirmed possible match awaiting an analyst; it is not counted as a failed check. An
+unrecognised or missing status maps to `'unknown'` (not `'not_evaluated'`), failing safe
+like severities. `notEvaluatedKind` says why a rule did not run: `pending_extraction`
+(re-run shortly), `needs_plan`, `unavailable`, `not_configured`, `not_run`, or null.
+
+**`scope === 'ch_only'`** is a Companies House-only run: sanctions, adverse media, FCA,
+GLEIF and Offshore Leaks were not run and their summaries are
+`{ "available": false, "not_run": true }`. That is not a clean result for those screens.
 
 Severities and risk levels are `'low'`, `'medium'`, `'high'`, `'critical'` or
 `'unknown'`. `'unknown'` is a value this client version doesn't recognise; it ranks
@@ -147,7 +166,7 @@ through `structuredClone`, or `JSON.stringify` and back:
 ```ts
 import { isClear, isPartial, flagsAt, flagsAtOrAbove, hasFlag, findFlag } from '@kyccentral/sdk';
 
-isClear(assessment); // no flags at all
+isClear(assessment); // no flags raised (not proof that every screen ran)
 flagsAt(assessment, 'critical'); // blockers
 flagsAtOrAbove(assessment, 'high'); // by severity
 hasFlag(assessment, 'ACCOUNTS_OVERDUE'); // by code
@@ -176,7 +195,11 @@ if (isPartial(assessment)) {
 ```
 
 **Treat `isPartial` as "not yet screened", not "clean".** An absent flag from a source
-that timed out is not evidence of absence.
+that timed out is not evidence of absence. `scope === 'ch_only'` and
+`peopleScreeningOff` are not counted as partial, because they describe what was asked
+for, not what failed. They still mean those screens did not run, so an absent flag there
+is not evidence of a clean result: check them before relying on the result. `isClear`
+only means no flags were raised.
 
 ### Confirming and dismissing noisy matches
 

@@ -49,6 +49,11 @@ export function assessmentPayload(): JsonObject {
     risk_level: 'medium',
     checked_at: '2026-08-13T10:00:00+00:00',
     data_fetched_at: '2026-08-13T09:55:00+00:00',
+    cached: false,
+    scope: 'full',
+    people_screening: { roles: ['officers_pscs'], declaration_id: null },
+    people_screening_off: false,
+    lower_risk_factors: [],
     flags: [
       {
         code: 'ACCOUNTS_OVERDUE',
@@ -82,6 +87,7 @@ export function assessmentPayload(): JsonObject {
         severity: 'critical',
         status: 'passed',
         reason: null,
+        not_evaluated_kind: null,
       },
     ],
     timed_out_services: [],

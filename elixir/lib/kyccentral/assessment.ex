@@ -22,9 +22,27 @@ defmodule KYCCentral.RiskFlag do
 end
 
 defmodule KYCCentral.RuleResult do
-  @moduledoc "The per-rule breakdown of an assessment, including rules that passed."
+  @moduledoc """
+  The per-rule breakdown of an assessment, including rules that passed.
 
-  @type status :: :passed | :failed | :not_evaluated
+  `:not_evaluated_kind` is a plain string with no fixed set, so new values flow
+  through. Known values are `"pending_extraction"` (re-run shortly), `"needs_plan"`,
+  `"unavailable"`, `"not_configured"`, `"not_run"`, or `nil`.
+  """
+
+  @typedoc """
+  A rule's outcome.
+
+    * `:passed` — the rule ran and raised nothing.
+    * `:failed` — the rule fired.
+    * `:to_review` — the rule fired, but every flag it raised is an unconfirmed
+      possible match awaiting an analyst. Not counted as a failed check.
+    * `:not_evaluated` — the rule was not run; see `:not_evaluated_kind`.
+    * `:unknown` — a status this client version does not recognise, or a missing
+      one. Like an unrecognised severity, it fails safe rather than reading as
+      `:not_evaluated`. The original string is on `:raw`.
+  """
+  @type status :: :passed | :failed | :to_review | :not_evaluated | :unknown
 
   @type t :: %__MODULE__{
           code: String.t(),
@@ -33,10 +51,20 @@ defmodule KYCCentral.RuleResult do
           severity: KYCCentral.RiskFlag.severity(),
           status: status(),
           reason: String.t() | nil,
+          not_evaluated_kind: String.t() | nil,
           raw: map()
         }
 
-  defstruct [:code, :name, :description, :severity, :status, :reason, raw: %{}]
+  defstruct [
+    :code,
+    :name,
+    :description,
+    :severity,
+    :status,
+    :reason,
+    :not_evaluated_kind,
+    raw: %{}
+  ]
 end
 
 defmodule KYCCentral.Assessment do
@@ -47,6 +75,27 @@ defmodule KYCCentral.Assessment do
   returned as plain maps, so new upstream fields are never silently dropped. The
   assessment is the one response with a contract of its own, so it is modelled
   here — with the untouched payload kept on `:raw`.
+
+  `:cached` is true when the result was served from the result cache; `:checked_at`
+  is then the original run's time.
+
+  `:scope` is a plain string, `"full"` by default. `"ch_only"` is a Companies House
+  only run, in which sanctions, adverse media, FCA, GLEIF and Offshore Leaks were
+  **not run** and their summaries are `%{"available" => false, "not_run" => true}`.
+  That is not a clean result for those screens.
+
+  `:people_screening` is `%{"roles" => [...], "declaration_id" => id_or_nil}`; the
+  roles are `"officers_pscs"`, `"charge_holders"` and `"overseas_owners"`. A role
+  missing from it means those people were shown, not screened.
+  `:people_screening_off` is true when no individual was screened (a company-level
+  result).
+
+  `:lower_risk_factors` holds non-scoring MLR 2017 reg 37(3) factors, each
+  `%{"code", "title", "since", "text"}`. They never change `:risk_level`, and whether
+  simplified due diligence applies is the user's decision.
+
+  `overseas_links_summary`, `psc_chain_listed_top`, `officer_appointment_group_share`
+  and `data_fetched_at_by_source` are not typed fields; read them from `:raw`.
 
   The `*_summary` fields hold the evidence each rule was evaluated against; each
   mirrors the corresponding standalone endpoint, so `:officers_summary` and
@@ -67,7 +116,9 @@ defmodule KYCCentral.Assessment do
   @statuses %{
     "passed" => :passed,
     "failed" => :failed,
-    "not_evaluated" => :not_evaluated
+    "to_review" => :to_review,
+    "not_evaluated" => :not_evaluated,
+    "unknown" => :unknown
   }
 
   @type t :: %__MODULE__{
@@ -96,6 +147,11 @@ defmodule KYCCentral.Assessment do
     flags: [],
     psc_chain_depth: 0,
     psc_chain_depth_capped: false,
+    cached: false,
+    scope: "full",
+    people_screening: %{},
+    people_screening_off: false,
+    lower_risk_factors: [],
 
     # Companies House core data
     profile: %{},
@@ -143,6 +199,11 @@ defmodule KYCCentral.Assessment do
       data_fetched_at: string(data["data_fetched_at"]),
       psc_chain_depth: integer(data["psc_chain_depth"]),
       psc_chain_depth_capped: data["psc_chain_depth_capped"] == true,
+      cached: data["cached"] == true,
+      scope: scope(data["scope"]),
+      people_screening: object(data["people_screening"]),
+      people_screening_off: data["people_screening_off"] == true,
+      lower_risk_factors: list(data["lower_risk_factors"]),
       profile: object(data["profile"]),
       officers_summary: object(data["officers_summary"]),
       psc_summary: object(data["psc_summary"]),
@@ -171,7 +232,12 @@ defmodule KYCCentral.Assessment do
     }
   end
 
-  @doc "True when no rule in the set raised a flag."
+  @doc """
+  True when no rule in the set raised a flag.
+
+  That is all it means. It is not a statement that the company is low risk or that
+  every screen ran: check `partial?/1`, `:scope` and `:people_screening_off` too.
+  """
   @spec clear?(t()) :: boolean()
   def clear?(%__MODULE__{flags: flags}), do: flags == []
 
@@ -184,6 +250,11 @@ defmodule KYCCentral.Assessment do
 
   A partial assessment is still usable, but an absent flag is not proof of a
   clean result — treat it as "not yet screened" rather than "clear".
+
+  `scope == "ch_only"` and `people_screening_off` are not counted as partial
+  because they describe what was asked for, not what failed. They still mean those
+  screens did not run, so an absent flag there is not evidence of a clean result.
+  Check them before relying on the result.
   """
   @spec partial?(t()) :: boolean()
   def partial?(%__MODULE__{} = assessment) do
@@ -245,9 +316,16 @@ defmodule KYCCentral.Assessment do
       severity: severity(data["severity"]),
       status: status(data["status"]),
       reason: data["reason"],
+      not_evaluated_kind: kind(data["not_evaluated_kind"]),
       raw: data
     }
   end
+
+  defp scope(value) when is_binary(value) and value != "", do: value
+  defp scope(_), do: "full"
+
+  defp kind(value) when is_binary(value), do: value
+  defp kind(_), do: nil
 
   # A future API release may add a severity or status this client predates, so
   # unknown values degrade rather than crashing the caller. An unrecognised
@@ -259,11 +337,13 @@ defmodule KYCCentral.Assessment do
 
   defp severity(_), do: :unknown
 
+  # Statuses fail safe the same way: an unrecognised or missing one is `:unknown`,
+  # never `:not_evaluated`, which would read as "the rule was not run".
   defp status(value) when is_binary(value) do
-    Map.get(@statuses, String.downcase(value), :not_evaluated)
+    Map.get(@statuses, String.downcase(value), :unknown)
   end
 
-  defp status(_), do: :not_evaluated
+  defp status(_), do: :unknown
 
   defp string(value) when is_binary(value), do: value
   defp string(nil), do: ""

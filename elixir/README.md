@@ -111,8 +111,9 @@ with {:ok, %{"items" => [%{"company_number" => number} | _]}} <-
     Assessment.flags_at(assessment, [:critical]) != [] ->
       {:block, Assessment.flags_at(assessment, [:critical])}
 
-    assessment.risk_level == :low and not Assessment.partial?(assessment) ->
-      :clear
+    assessment.risk_level == :low and not Assessment.partial?(assessment) and
+      assessment.scope == "full" and not assessment.people_screening_off ->
+      :low_risk
 
     true ->
       :refer
@@ -131,13 +132,31 @@ assessment.flags             # [%KYCCentral.RiskFlag{code: "ACCOUNTS_OVERDUE", .
 assessment.rule_results      # every rule, including the ones that passed
 assessment.checked_at        # when this assessment ran
 assessment.data_fetched_at   # how fresh the underlying registry data is
+assessment.cached            # true when served from the result cache (checked_at is the original run)
+assessment.scope             # "full", or "ch_only" for a Companies House-only run
+assessment.people_screening  # %{"roles" => [...], "declaration_id" => ...}
+assessment.people_screening_off  # true when no individual was screened
+assessment.lower_risk_factors    # non-scoring MLR 2017 reg 37(3) factors
 ```
 
+**`scope: "ch_only"` and `people_screening_off: true` are not "partial", but they mean
+those screens did not run.** In a `ch_only` run, sanctions, adverse media, FCA, GLEIF and
+Offshore Leaks were not run (their summaries are `%{"available" => false, "not_run" =>
+true}`), and with people screening off no individual was screened, so an absent flag is
+not a clean result. A role missing from `people_screening["roles"]` means those people
+were shown, not screened. `lower_risk_factors` never change `risk_level`; whether
+simplified due diligence applies is your decision.
+
 Severities and statuses are atoms — `:low`, `:medium`, `:high`, `:critical`,
-`:unknown` and `:passed`, `:failed`, `:not_evaluated` — so they pattern-match
-cleanly. `:unknown` is a severity or risk level this client version does not
-recognise; it ranks above `:critical`, so `flags_at_or_above/2` never filters it
-out, and the original string is on `:raw`:
+`:unknown` and `:passed`, `:failed`, `:to_review`, `:not_evaluated`, `:unknown` — so
+they pattern-match cleanly. `:to_review` means the rule fired, but every flag it raised
+is an unconfirmed possible match awaiting an analyst; it is not counted as a failed
+check. A rule's `not_evaluated_kind` says why it was not run (`pending_extraction`,
+`needs_plan`, `unavailable`, `not_configured`, `not_run`, or `nil`). `:unknown` is a
+severity, risk level or rule status this client version does not recognise (an
+unrecognised or missing rule status is `:unknown`, not `:not_evaluated`); a severity
+ranks above `:critical`, so `flags_at_or_above/2` never filters it out, and the
+original string is on `:raw`:
 
 ```elixir
 case assessment.risk_level do
@@ -152,7 +171,7 @@ Helper functions keep the common checks short:
 ```elixir
 alias KYCCentral.Assessment
 
-Assessment.clear?(assessment)                          # no flags at all
+Assessment.clear?(assessment)                          # no flags raised (not "low risk")
 Assessment.flags_at(assessment, [:critical])           # blockers
 Assessment.flags_at_or_above(assessment, :high)        # by severity
 Assessment.has_flag?(assessment, "ACCOUNTS_OVERDUE")   # by code

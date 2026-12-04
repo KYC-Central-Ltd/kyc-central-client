@@ -213,6 +213,85 @@ describe('assess', () => {
     expect(assessment.ruleResults[0]!.raw.extra).toBe(2);
   });
 
+  it('parses to_review and maps a bogus or missing rule status to unknown', async () => {
+    const payload = assessmentPayload();
+    payload.rule_results = [
+      { code: 'A', status: 'to_review' },
+      { code: 'B', status: 'bogus' },
+      { code: 'C' },
+      { code: 'D', status: 'not_evaluated', not_evaluated_kind: 'needs_plan' },
+      { code: 'E', status: 'PASSED' },
+    ];
+    const assessment = await clientWith([jsonResponse(payload)]).kyc.assess('00445790');
+    const statuses = assessment.ruleResults.map((r) => r.status);
+
+    expect(statuses).toEqual(['to_review', 'unknown', 'unknown', 'not_evaluated', 'passed']);
+    // to_review is not not_evaluated.
+    expect(
+      assessment.ruleResults.filter((r) => r.status === 'not_evaluated').map((r) => r.code),
+    ).toEqual(['D']);
+    expect(assessment.ruleResults.map((r) => r.notEvaluatedKind)).toEqual([
+      null,
+      null,
+      null,
+      'needs_plan',
+      null,
+    ]);
+    expect(assessment.ruleResults[1]!.raw.status).toBe('bogus');
+  });
+
+  it('parses the new assessment fields and applies defaults when absent', async () => {
+    const payload = assessmentPayload();
+    payload.cached = true;
+    payload.scope = 'ch_only';
+    payload.people_screening = { roles: ['officers_pscs', 'charge_holders'], declaration_id: 'd1' };
+    payload.people_screening_off = true;
+    payload.lower_risk_factors = [
+      { code: 'LISTED', title: 'Listed', since: '2026-01-01', text: 'x' },
+      'junk',
+    ];
+    const full = await clientWith([jsonResponse(payload)]).kyc.assess('00445790');
+    expect(full.cached).toBe(true);
+    expect(full.scope).toBe('ch_only');
+    expect(full.peopleScreening.roles).toEqual(['officers_pscs', 'charge_holders']);
+    expect(full.peopleScreening.declaration_id).toBe('d1');
+    expect(full.peopleScreeningOff).toBe(true);
+    expect(full.lowerRiskFactors).toEqual([
+      { code: 'LISTED', title: 'Listed', since: '2026-01-01', text: 'x' },
+    ]);
+
+    const bare = assessmentPayload();
+    for (const key of [
+      'cached',
+      'scope',
+      'people_screening',
+      'people_screening_off',
+      'lower_risk_factors',
+    ]) {
+      delete bare[key];
+    }
+    const defaults = await clientWith([jsonResponse(bare)]).kyc.assess('00445790');
+    expect(defaults.cached).toBe(false);
+    expect(defaults.scope).toBe('full');
+    expect(defaults.peopleScreening).toEqual({});
+    expect(defaults.peopleScreeningOff).toBe(false);
+    expect(defaults.lowerRiskFactors).toEqual([]);
+  });
+
+  it('does not count a ch_only, people-screening-off result as partial', async () => {
+    const payload = assessmentPayload();
+    payload.flags = [];
+    payload.scope = 'ch_only';
+    payload.people_screening_off = true;
+    payload.sanctions_summary = { available: false, not_run: true };
+    const assessment = await clientWith([jsonResponse(payload)]).kyc.assess('00445790');
+
+    expect(isPartial(assessment)).toBe(false);
+    expect(assessment.scope).toBe('ch_only');
+    expect(assessment.peopleScreeningOff).toBe(true);
+    expect(assessment.sanctionsSummary.not_run).toBe(true);
+  });
+
   it('treats a missing severity as unknown', async () => {
     const payload = assessmentPayload();
     delete payload.flags[0].severity;

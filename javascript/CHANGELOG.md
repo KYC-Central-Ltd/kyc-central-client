@@ -28,6 +28,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Assessment fields `cached`, `scope`, `peopleScreening`, `peopleScreeningOff` and
+  `lowerRiskFactors`; `RuleResult.notEvaluatedKind`; rule statuses `'to_review'` and
+  `'unknown'`. `isPartial` is unchanged: `scope === 'ch_only'` and `peopleScreeningOff`
+  are not counted as partial, but they mean those screens did not run, so an absent flag
+  there is not a clean result. `isClear` only means no flags were raised.
 - `kyc.assess` options `fresh`, `sectorRegistries`, `listedOverseasEntities`,
   `notListedOverseasEntities`, `confirmedOverseasEntityLinks`,
   `dismissedOverseasEntityLinks`, `purpose` and `purposeText`; each is sent only when set.
@@ -56,6 +61,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Behaviour change:** an unrecognised or missing rule status now maps to `'unknown'`
+  instead of `'not_evaluated'`, to match how severities fail safe.
 - **Breaking default change:** the API no longer checks FCA by default in `kyc.assess`.
   It needs `confirmedFcaFrn` or `'fca'` in `sectorRegistries`. `fcaNotApplicable` means
   "do not check FCA".

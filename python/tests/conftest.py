@@ -61,6 +61,7 @@ def assessment_payload() -> dict[str, Any]:
                 "severity": "high",
                 "status": "failed",
                 "reason": "Annual accounts are 42 days overdue.",
+                "not_evaluated_kind": None,
             },
             {
                 "code": "COMPANY_NOT_ACTIVE",
@@ -75,4 +76,9 @@ def assessment_payload() -> dict[str, Any]:
         "unavailable_services": [],
         "failed_rules": [],
         "pending_extractions": [],
+        "cached": False,
+        "scope": "full",
+        "people_screening": {"roles": ["officers_pscs"], "declaration_id": None},
+        "people_screening_off": False,
+        "lower_risk_factors": [],
     }

@@ -39,9 +39,24 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (1 to 200 urls, validated client-side).
 - `KYCCentral.SectorRegistries.variant_search/3`; `registry` is validated against
   `gambling`, `hmrc_mlr`, `sra`, `cqc`.
+- `KYCCentral.RuleResult` statuses gain `:to_review` (the rule fired, but every flag it
+  raised is an unconfirmed possible match awaiting an analyst; not a failed check) and
+  `:unknown`, and the struct gains `:not_evaluated_kind` (a plain string, e.g.
+  `"pending_extraction"`, `"needs_plan"`, `"unavailable"`, `"not_configured"`,
+  `"not_run"`, or `nil`).
+- `KYCCentral.Assessment` gains `:cached`, `:scope` (`"full"` or `"ch_only"`; a
+  `ch_only` run did not run sanctions, adverse media, FCA, GLEIF or Offshore Leaks),
+  `:people_screening`, `:people_screening_off` and `:lower_risk_factors`.
 
 ### Changed
 
+- **Behaviour change:** an unrecognised or missing rule status now maps to `:unknown`
+  instead of `:not_evaluated`, matching how severities fail safe. Code that treated
+  `:not_evaluated` as the catch-all should handle `:unknown`.
+- `Assessment.partial?/1` is unchanged: `scope == "ch_only"` and `people_screening_off`
+  are not counted as partial (they describe what was asked for, not what failed), but
+  they still mean those screens did not run. `Assessment.clear?/1` only means no flags
+  were raised.
 - **Breaking default change (API):** FCA is no longer checked by `KYC.assess/3` by
   default. It needs `:confirmed_fca_frn` or `"fca"` in `:sector_registries`.
   `:fca_not_applicable` now means "do not check FCA".

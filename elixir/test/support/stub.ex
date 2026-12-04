@@ -156,6 +156,14 @@ defmodule KYCCentral.Stub do
       "psc_summary" => %{"total" => 3},
       "psc_chain_depth" => 2,
       "psc_chain_depth_capped" => false,
+      "cached" => false,
+      "scope" => "full",
+      "people_screening" => %{
+        "roles" => ["officers_pscs", "charge_holders"],
+        "declaration_id" => "decl-1"
+      },
+      "people_screening_off" => false,
+      "lower_risk_factors" => [],
       "rule_results" => [
         %{
           "code" => "ACCOUNTS_OVERDUE",
@@ -171,7 +179,8 @@ defmodule KYCCentral.Stub do
           "description" => "Checks the company is trading.",
           "severity" => "critical",
           "status" => "passed",
-          "reason" => nil
+          "reason" => nil,
+          "not_evaluated_kind" => nil
         }
       ],
       "timed_out_services" => [],

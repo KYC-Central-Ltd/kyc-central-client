@@ -60,6 +60,127 @@ defmodule KYCCentral.KYCTest do
       assert assessment.raw["vat_summary"] == %{"registered" => true}
     end
 
+    test "to_review parses, and is excluded from not_evaluated" do
+      payload = Stub.assessment_payload()
+
+      rules =
+        payload["rule_results"] ++
+          [
+            %{"code" => "ADVERSE_MEDIA", "status" => "to_review", "severity" => "low"},
+            %{
+              "code" => "FCA_CHECK",
+              "status" => "not_evaluated",
+              "severity" => "low",
+              "not_evaluated_kind" => "needs_plan"
+            }
+          ]
+
+      {client, _agent} = Stub.client([Stub.json(Map.put(payload, "rule_results", rules))])
+      assert {:ok, assessment} = KYCCentral.KYC.assess(client, "00445790")
+
+      assert Enum.map(Assessment.rules_with_status(assessment, :to_review), & &1.code) ==
+               ["ADVERSE_MEDIA"]
+
+      not_evaluated = Assessment.rules_with_status(assessment, :not_evaluated)
+      assert Enum.map(not_evaluated, & &1.code) == ["FCA_CHECK"]
+      assert hd(not_evaluated).not_evaluated_kind == "needs_plan"
+
+      passed = Assessment.rules_with_status(assessment, :passed)
+      assert hd(passed).not_evaluated_kind == nil
+    end
+
+    test "an unrecognised or missing rule status maps to :unknown, not :not_evaluated" do
+      payload = Stub.assessment_payload()
+
+      rules = [
+        %{"code" => "A", "status" => "mystery", "severity" => "low"},
+        %{"code" => "B", "severity" => "low"},
+        %{"code" => "C", "status" => 7, "severity" => "low"},
+        %{"code" => "D", "status" => "unknown", "severity" => "low"}
+      ]
+
+      {client, _agent} = Stub.client([Stub.json(Map.put(payload, "rule_results", rules))])
+      assert {:ok, assessment} = KYCCentral.KYC.assess(client, "00445790")
+
+      assert Enum.map(assessment.rule_results, & &1.status) == [
+               :unknown,
+               :unknown,
+               :unknown,
+               :unknown
+             ]
+
+      assert Assessment.rules_with_status(assessment, :not_evaluated) == []
+      assert hd(assessment.rule_results).raw["status"] == "mystery"
+    end
+
+    test "parses the scope, caching and people-screening fields" do
+      payload =
+        Map.merge(Stub.assessment_payload(), %{
+          "cached" => true,
+          "scope" => "ch_only",
+          "people_screening" => %{"roles" => ["officers_pscs"], "declaration_id" => nil},
+          "people_screening_off" => true,
+          "lower_risk_factors" => [
+            %{"code" => "LR1", "title" => "T", "since" => "2020-01-01", "text" => "x"}
+          ],
+          "overseas_links_summary" => %{"links" => 1}
+        })
+
+      {client, _agent} = Stub.client([Stub.json(payload)])
+      assert {:ok, assessment} = KYCCentral.KYC.assess(client, "00445790")
+
+      assert assessment.cached
+      assert assessment.scope == "ch_only"
+
+      assert assessment.people_screening == %{
+               "roles" => ["officers_pscs"],
+               "declaration_id" => nil
+             }
+
+      assert assessment.people_screening_off
+      assert [%{"code" => "LR1"}] = assessment.lower_risk_factors
+      assert assessment.raw["overseas_links_summary"] == %{"links" => 1}
+    end
+
+    test "the new assessment fields take their defaults when absent" do
+      bare =
+        Map.drop(Stub.assessment_payload(), [
+          "cached",
+          "scope",
+          "people_screening",
+          "people_screening_off",
+          "lower_risk_factors"
+        ])
+
+      {client, _agent} = Stub.client([Stub.json(bare)])
+      assert {:ok, assessment} = KYCCentral.KYC.assess(client, "00445790")
+
+      refute assessment.cached
+      assert assessment.scope == "full"
+      assert assessment.people_screening == %{}
+      refute assessment.people_screening_off
+      assert assessment.lower_risk_factors == []
+    end
+
+    test "a ch_only, people-screening-off payload with no flags is not partial" do
+      payload =
+        Stub.assessment_payload()
+        |> Map.merge(%{
+          "scope" => "ch_only",
+          "people_screening_off" => true,
+          "flags" => [],
+          "sanctions_summary" => %{"available" => false, "not_run" => true}
+        })
+
+      {client, _agent} = Stub.client([Stub.json(payload)])
+      assert {:ok, assessment} = KYCCentral.KYC.assess(client, "00445790")
+
+      refute Assessment.partial?(assessment)
+      assert Assessment.clear?(assessment)
+      assert assessment.scope == "ch_only"
+      assert assessment.sanctions_summary == %{"available" => false, "not_run" => true}
+    end
+
     test "marks assessments affected by an upstream timeout as partial" do
       payload = Map.put(Stub.assessment_payload(), "timed_out_services", ["sanctions"])
       {client, _agent} = Stub.client([Stub.json(payload)])

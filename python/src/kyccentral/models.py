@@ -50,11 +50,21 @@ _RISK_RANK: dict[RiskLevel, int] = {
 
 
 class RuleStatus(str, Enum):
-    """Outcome of a single rule within an assessment."""
+    """Outcome of a single rule within an assessment.
+
+    ``TO_REVIEW``: the rule fired, but every flag it raised is an unconfirmed
+    possible match awaiting an analyst. Not counted as a failed check.
+
+    ``UNKNOWN`` is a status this client version does not recognise, or one that was
+    missing. It is not mapped to ``NOT_EVALUATED``, so a new API status is never
+    mistaken for "the rule did not run"; the original string is on ``raw``.
+    """
 
     PASSED = "passed"
     FAILED = "failed"
+    TO_REVIEW = "to_review"
     NOT_EVALUATED = "not_evaluated"
+    UNKNOWN = "unknown"
 
 
 def _coerce_risk_level(value: Any) -> RiskLevel:
@@ -73,10 +83,17 @@ def _coerce_risk_level(value: Any) -> RiskLevel:
 
 
 def _coerce_rule_status(value: Any) -> RuleStatus:
+    """Map an API rule status onto :class:`RuleStatus`.
+
+    An unrecognised or missing status fails safe to :attr:`RuleStatus.UNKNOWN`,
+    the same way severities do, rather than to ``NOT_EVALUATED``.
+    """
+    if not isinstance(value, str):
+        return RuleStatus.UNKNOWN
     try:
-        return RuleStatus(str(value).lower())
+        return RuleStatus(value.lower())
     except ValueError:
-        return RuleStatus.NOT_EVALUATED
+        return RuleStatus.UNKNOWN
 
 
 @dataclass(frozen=True)
@@ -108,10 +125,15 @@ class RuleResult:
     severity: RiskLevel
     status: RuleStatus
     reason: str | None = None
+    #: Why a ``not_evaluated`` rule did not run. A plain string, not an enum, so new
+    #: values flow through. Known values: ``pending_extraction`` (re-run shortly),
+    #: ``needs_plan``, ``unavailable``, ``not_configured``, ``not_run``; or ``None``.
+    not_evaluated_kind: str | None = None
     raw: Mapping[str, Any] = field(default_factory=dict, repr=False)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RuleResult:
+        kind = data.get("not_evaluated_kind")
         return cls(
             code=str(data.get("code", "")),
             name=str(data.get("name", "")),
@@ -119,6 +141,7 @@ class RuleResult:
             severity=_coerce_risk_level(data.get("severity")),
             status=_coerce_rule_status(data.get("status")),
             reason=data.get("reason"),
+            not_evaluated_kind=str(kind) if kind is not None else None,
             raw=dict(data),
         )
 
@@ -131,6 +154,10 @@ class Assessment:
     against — the shape of each mirrors the corresponding standalone endpoint, so
     ``assessment.officers_summary`` and ``client.companies.officers(...)``
     describe the same data.
+
+    ``overseas_links_summary``, ``psc_chain_listed_top``,
+    ``officer_appointment_group_share`` and ``data_fetched_at_by_source`` are not
+    mapped to attributes: read them from :attr:`raw`.
     """
 
     # Identity and outcome
@@ -174,6 +201,26 @@ class Assessment:
     failed_rules: list[str] = field(default_factory=list)
     rule_results: list[RuleResult] = field(default_factory=list, repr=False)
     pending_extractions: list[str] = field(default_factory=list)
+
+    #: True when served from the result cache; ``checked_at`` is then the original
+    #: run's time.
+    cached: bool = False
+    #: ``"full"`` for a normal run. ``"ch_only"`` is a Companies House-only run: the
+    #: sanctions, adverse media, FCA, GLEIF and Offshore Leaks screens were **not
+    #: run**, and their summaries are ``{"available": False, "not_run": True}``. That
+    #: is not a clean result for those screens. A plain string, so new values flow
+    #: through.
+    scope: str = "full"
+    #: Which people were screened: ``{"roles": [...], "declaration_id": str | None}``.
+    #: Roles are ``officers_pscs``, ``charge_holders`` and ``overseas_owners``. A role
+    #: missing from ``roles`` means those people were shown, not screened.
+    people_screening: dict[str, Any] = field(default_factory=dict, repr=False)
+    #: True when no individual was screened (a company-level result).
+    people_screening_off: bool = False
+    #: Non-scoring MLR 2017 reg 37(3) lower-risk factors, each
+    #: ``{code, title, since, text}``. They never change ``risk_level``, and whether
+    #: simplified due diligence applies is the user's decision.
+    lower_risk_factors: list[dict[str, Any]] = field(default_factory=list, repr=False)
 
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
@@ -226,6 +273,13 @@ class Assessment:
             failed_rules=_list("failed_rules"),
             rule_results=rule_results,
             pending_extractions=_list("pending_extractions"),
+            cached=bool(data.get("cached")),
+            scope=str(data["scope"]) if data.get("scope") else "full",
+            people_screening=_dict("people_screening"),
+            people_screening_off=bool(data.get("people_screening_off")),
+            lower_risk_factors=[
+                dict(f) for f in data.get("lower_risk_factors") or [] if isinstance(f, Mapping)
+            ],
             raw=dict(data),
         )
 
@@ -233,7 +287,12 @@ class Assessment:
 
     @property
     def is_clear(self) -> bool:
-        """True when no rule in the set raised a flag."""
+        """True when no rule in the set raised a flag.
+
+        That is all it means. It does not say every screen ran or every person was
+        screened: with :attr:`scope` ``"ch_only"`` or :attr:`people_screening_off`,
+        or when :attr:`is_partial`, an absent flag is not evidence of a clean result.
+        """
         return not self.flags
 
     @property
@@ -254,6 +313,11 @@ class Assessment:
         a clean result: check :attr:`timed_out_services`,
         :attr:`unavailable_services`, :attr:`failed_rules` and
         :attr:`pending_extractions` before treating it as a full screen.
+
+        ``scope == "ch_only"`` and :attr:`people_screening_off` are not counted as
+        partial because they describe what was asked for, not what failed. They
+        still mean those screens did not run, so an absent flag there is not
+        evidence of a clean result. Check them before relying on the result.
         """
         return bool(
             self.timed_out_services

@@ -22,8 +22,16 @@ export type JsonObject = Record<string, any>;
  */
 export type RiskLevel = 'low' | 'medium' | 'high' | 'critical' | 'unknown';
 
-/** Outcome of a single rule within an assessment. */
-export type RuleStatus = 'passed' | 'failed' | 'not_evaluated';
+/**
+ * Outcome of a single rule within an assessment.
+ *
+ * - `to_review`: the rule fired, but every flag it raised is an unconfirmed possible
+ *   match awaiting an analyst. Not counted as a failed check.
+ * - `unknown`: a status this client version does not recognise, or a missing one. It
+ *   fails safe, like severities, instead of reading as `not_evaluated`. The original
+ *   string is on `raw`.
+ */
+export type RuleStatus = 'passed' | 'failed' | 'not_evaluated' | 'to_review' | 'unknown';
 
 /** Ascending severity, for sorting and comparison. */
 export const RISK_LEVEL_RANK: Record<RiskLevel, number> = {
@@ -52,6 +60,12 @@ export interface RuleResult {
   status: RuleStatus;
   /** Why the rule failed, or why it could not be evaluated. */
   reason?: string | null;
+  /**
+   * Why a `not_evaluated` rule did not run. A plain string, so new values flow
+   * through: `pending_extraction` (re-run shortly), `needs_plan`, `unavailable`,
+   * `not_configured`, `not_run`, or null.
+   */
+  notEvaluatedKind: string | null;
   /** The untouched rule result object, so fields this version doesn't model are not lost. */
   raw: JsonObject;
 }
@@ -62,6 +76,9 @@ export interface RuleResult {
  * The `*Summary` fields hold the evidence each rule was evaluated against. Their
  * shapes mirror the corresponding standalone endpoints, so `officersSummary` and
  * `companies.officers()` describe the same data.
+ *
+ * `overseasLinksSummary`, `pscChainListedTop`, `officerAppointmentGroupShare` and
+ * `dataFetchedAtBySource` are not modelled; read them from `raw`.
  */
 export interface Assessment {
   // Identity and outcome
@@ -73,6 +90,29 @@ export interface Assessment {
   checkedAt: string;
   /** How fresh the oldest registry data point in this assessment is. */
   dataFetchedAt: string;
+  /** True when served from the result cache; `checkedAt` is then the original run's time. */
+  cached: boolean;
+  /**
+   * `"full"` by default. `"ch_only"` is a Companies House-only run, in which
+   * sanctions, adverse media, FCA, GLEIF and Offshore Leaks were **not run** and their
+   * summaries are `{ available: false, not_run: true }`. That is not a clean result for
+   * those screens. A plain string, so new scopes flow through.
+   */
+  scope: string;
+  /**
+   * Which groups of people were screened: `{ roles: [...], declaration_id: string | null }`.
+   * Roles are `officers_pscs`, `charge_holders` and `overseas_owners`. A role missing
+   * from it means those people were shown, not screened. `{}` when absent.
+   */
+  peopleScreening: JsonObject;
+  /** True when no individual was screened (a company-level result). */
+  peopleScreeningOff: boolean;
+  /**
+   * Non-scoring MLR 2017 reg 37(3) lower-risk factors, each `{ code, title, since, text }`.
+   * They never change `riskLevel`, and whether simplified due diligence applies is the
+   * user's decision.
+   */
+  lowerRiskFactors: JsonObject[];
 
   // Companies House core data
   profile: JsonObject;
@@ -127,7 +167,7 @@ export interface QueuedJob {
 }
 
 const RISK_LEVELS = new Set<string>(['low', 'medium', 'high', 'critical']);
-const RULE_STATUSES = new Set<string>(['passed', 'failed', 'not_evaluated']);
+const RULE_STATUSES = new Set<string>(['passed', 'failed', 'not_evaluated', 'to_review']);
 
 /**
  * Map an API severity string onto {@link RiskLevel}. Anything unrecognised (or
@@ -140,9 +180,11 @@ function toRiskLevel(value: unknown): RiskLevel {
   return RISK_LEVELS.has(normalised) ? (normalised as RiskLevel) : 'unknown';
 }
 
+/** Anything unrecognised (or missing) becomes `'unknown'`, so it fails safe. */
 function toRuleStatus(value: unknown): RuleStatus {
-  const normalised = String(value ?? '').toLowerCase();
-  return RULE_STATUSES.has(normalised) ? (normalised as RuleStatus) : 'not_evaluated';
+  if (typeof value !== 'string') return 'unknown';
+  const normalised = value.toLowerCase();
+  return RULE_STATUSES.has(normalised) ? (normalised as RuleStatus) : 'unknown';
 }
 
 function asObject(value: unknown): JsonObject {
@@ -181,6 +223,7 @@ export function parseAssessment(data: JsonObject): Assessment {
     severity: toRiskLevel(rule.severity),
     status: toRuleStatus(rule.status),
     reason: rule.reason ?? null,
+    notEvaluatedKind: typeof rule.not_evaluated_kind === 'string' ? rule.not_evaluated_kind : null,
     raw: rule,
   }));
 
@@ -191,6 +234,11 @@ export function parseAssessment(data: JsonObject): Assessment {
     flags,
     checkedAt: String(data.checked_at ?? ''),
     dataFetchedAt: String(data.data_fetched_at ?? ''),
+    cached: data.cached === true,
+    scope: typeof data.scope === 'string' && data.scope ? data.scope : 'full',
+    peopleScreening: asObject(data.people_screening),
+    peopleScreeningOff: data.people_screening_off === true,
+    lowerRiskFactors: objectEntries(data.lower_risk_factors),
 
     profile: asObject(data.profile),
     officersSummary: asObject(data.officers_summary),
@@ -229,7 +277,11 @@ export function parseAssessment(data: JsonObject): Assessment {
 // Free functions rather than methods, so an Assessment stays a plain object that
 // survives structuredClone, JSON round-trips and React state without surprises.
 
-/** True when no rule in the set raised a flag. */
+/**
+ * True when no rule in the set raised a flag. That is all it means: it says nothing
+ * about screens that did not run (see {@link isPartial}, `scope` and
+ * `peopleScreeningOff`), so it is not a clean bill of health.
+ */
 export function isClear(assessment: Assessment): boolean {
   return assessment.flags.length === 0;
 }
@@ -241,6 +293,11 @@ export function isClear(assessment: Assessment): boolean {
  *
  * A partial assessment is still usable, but an absent flag is not proof of a
  * clean result — treat it as "not yet screened".
+ *
+ * `scope === 'ch_only'` and `peopleScreeningOff` are not counted as partial because
+ * they describe what was asked for, not what failed. They still mean those screens did
+ * not run, so an absent flag there is not evidence of a clean result. Check them
+ * before relying on the result.
  */
 export function isPartial(assessment: Assessment): boolean {
   return (
