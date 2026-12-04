@@ -70,7 +70,7 @@ class Reports(SyncResource):
         Args:
             company_number: Companies House number to report on.
             sections: Any of ``assessment``, ``company_data``, ``filings``,
-                ``disqualifications``, ``gleif``,
+                ``disqualifications``, ``fca``, ``gleif``,
                 ``confirmation_statements``, ``sanctions``, ``adverse_media``,
                 ``ai_analysis``, ``offshore_leaks``. Defaults to ``assessment``, ``company_data``,
                 ``sanctions``. Leave out ``ai_analysis`` for a report with no
