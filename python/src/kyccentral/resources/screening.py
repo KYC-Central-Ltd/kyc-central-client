@@ -378,6 +378,9 @@ class News(SyncResource):
     lead to review, not a finding. In an assessment these only raise a
     low-severity ``ADVERSE_MEDIA_UNCONFIRMED`` flag until an analyst confirms the
     specific article.
+
+    Articles no longer carry ``snippet`` or ``description``; they gain ``age_band``
+    and ``name_match_in``. Read the other fields, or open the article.
     """
 
     def search_names(

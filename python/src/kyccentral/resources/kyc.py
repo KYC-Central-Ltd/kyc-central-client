@@ -9,6 +9,10 @@ request with ``202 Accepted`` and a job id instead of holding the connection
 open. This client hides that: it polls the job to completion and returns the
 finished :class:`~kyccentral.models.Assessment` either way. Use ``wait=False``
 to get the raw envelope back and drive the polling yourself.
+
+A queued assessment can only be polled with the key or account that started it
+(anyone else gets 404). When the assessment queue is at capacity an API-key caller
+gets 429 with ``Retry-After`` instead of a 202; the retry policy covers that.
 """
 
 from __future__ import annotations
@@ -141,7 +145,9 @@ class Jobs(SyncResource):
     def get(self, job_id: str) -> JSON:
         """Current state of a job: ``{"job_id", "status", "result"?, "error"?}``.
 
-        ``status`` is one of ``queued``, ``running``, ``done`` or ``error``.
+        ``status`` is one of ``queued``, ``running``, ``done`` or ``error``. A job
+        can only be polled with the same key or account that started it; any other
+        caller gets 404 "Job not found or expired".
         """
         return self._get(f"/jobs/{_seg(job_id, 'job_id')}")
 

@@ -78,9 +78,16 @@ client = KYCCentral(api_key="your_key")
 ```
 
 **A key is not always required.** Reference and lookup endpoints — company search,
-sanctions screening, FATF jurisdictions, health — work anonymously at a lower rate
-limit, which makes the library easy to try before you sign up. Assessments
-(`client.kyc.assess`) and the AI endpoints always need a key.
+company profiles, sanctions and Offshore Leaks `status` / `meta`, FATF jurisdictions,
+health — work anonymously at a lower rate limit, which makes the library easy to try
+before you sign up. Anonymous `companies.get` and dossier calls return the database copy
+only; the fields that were not loaded are named in `_live_fields_not_loaded`.
+
+These **need a key**: assessments (`client.kyc.assess`), the AI endpoints, every
+`sanctions` and `offshore_leaks` screening call (`sanctions.screen`, `entities`,
+`screen_names`, `screen_company`; `offshore_leaks.screen_names`, `screen_company`, `node`)
+and `companies.charge_registrations`. `companies.psc_chain_tree` needs a Professional
+subscription.
 
 ## Quick start
 
@@ -260,6 +267,11 @@ assessment = client.kyc.assess("00445790", poll_timeout=300)  # allow longer
 job = client.kyc.assess("00445790", wait=False)  # {"job_id": ..., "status": ...}
 ```
 
+A queued assessment can only be polled with the same key or account that started it; any
+other caller gets 404 "Job not found or expired". When the assessment queue is at capacity,
+an API-key caller gets 429 with `Retry-After` rather than a 202, which the retry policy below
+already covers.
+
 ## Async
 
 `AsyncKYCCentral` mirrors the sync client exactly — same namespaces, same method names,
@@ -317,12 +329,39 @@ except KYCCentralError as exc:
 |---|---|---|
 | `BadRequestError` | 400 | Malformed request |
 | `AuthenticationError` | 401 | Missing or invalid API key |
-| `PermissionDeniedError` | 403 | Endpoint needs an active Professional subscription |
+| `PermissionDeniedError` | 403 | Endpoint needs an active Professional subscription, or person screening is switched off |
 | `NotFoundError` | 404 | No such company, officer, charge, rule or rule set |
 | `UnprocessableEntityError` | 422 | Failed the API's validation — see `.body` |
 | `RateLimitError` | 429 | Rate limit or monthly free quota hit — see `.retry_after` |
 | `ServerError` / `ServiceUnavailableError` | 5xx | API or an upstream dependency failed |
 | `APIConnectionError` / `APITimeoutError` | — | Never reached the API |
+
+### When person screening is switched off
+
+The person-screening routes (`sanctions.screen_names`, `offshore_leaks.screen_names`,
+`offshore_leaks.node`, `news.search_names`, `companies.disqualifications` and
+`companies.officer_disqualification`) can answer **403** when person screening is switched
+off for the account. It surfaces as `PermissionDeniedError`, with the body attached:
+
+```python
+try:
+    client.sanctions.screen_names(["Alice Example"])
+except PermissionDeniedError as exc:
+    detail = (exc.body or {}).get("detail")
+    if isinstance(detail, dict) and detail.get("code") == "people_screening_off":
+        print("People were not screened:", detail.get("reason"), detail.get("role"))
+    else:
+        raise
+```
+
+Company-mode routes do not fail: they report `people_not_screened` (an int, the number of
+people left out). `sanctions.screen` and `sanctions.entities` report `people_excluded` and
+`people_excluded_reason`. A person who was not screened is not a person who was cleared, so
+never record such a result as clean. `sanctions.screen` also answers 422 for a name under
+three letters or one made only of generic words.
+
+Charity routes can answer 503 "<Name> lookups are switched off." when the operator disables
+the registry.
 | `JobFailedError` / `JobTimeoutError` | — | A queued assessment failed or outran `poll_timeout` |
 
 Every `APIStatusError` carries `.status_code`, `.detail`, `.body` and `.headers`.

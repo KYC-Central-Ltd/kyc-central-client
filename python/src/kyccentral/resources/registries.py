@@ -34,7 +34,11 @@ def _variant_search(registry: str, company_number: str) -> tuple[str, JSON]:
 
 
 class Charity(SyncResource):
-    """Charity Commission for England and Wales lookups."""
+    """Charity Commission for England and Wales lookups.
+
+    Any call can answer 503 "<Name> lookups are switched off." when the operator
+    disables the registry.
+    """
 
     def status(self) -> JSON:
         """Whether Charity Commission access is configured."""

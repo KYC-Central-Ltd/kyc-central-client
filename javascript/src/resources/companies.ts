@@ -49,7 +49,9 @@ export interface AdvancedSearchOptions extends PageOptions {
 }
 
 /**
- * Company registry lookups. Available on every plan.
+ * Company registry lookups. Available on every plan. Anonymous `get` and `dossier`
+ * calls return the database copy only; the fields that were not loaded are named in
+ * `_live_fields_not_loaded`.
  *
  * Company numbers are Companies House registration numbers — up to eight
  * alphanumeric characters, e.g. `"00445790"` or `"SC123456"`. Leading zeroes are
@@ -162,6 +164,8 @@ export class Companies {
    * The full ownership chain as a tree, resolving corporate PSCs upwards. Confirm or
    * dismiss overseas-entity links with `confirmedOverseasEntityLinks` /
    * `dismissedOverseasEntityLinks`, each `"<party name>||<OE number>"`.
+   *
+   * **Requires an API key and an active Professional subscription.**
    */
   async pscChainTree(
     companyNumber: string,
@@ -204,7 +208,7 @@ export class Companies {
   /**
    * Charge registration records already extracted for this company, as
    * `{"items": [...]}`: the full charge-holder list and level-of-influence signals
-   * for each. Empty until `extractChargeRegistration` has been run.
+   * for each. Empty until `extractChargeRegistration` has been run. **Requires an API key.**
    */
   async chargeRegistrations(companyNumber: string, options: CallOptions = {}): Promise<JsonObject> {
     return this.transport.get(
@@ -221,7 +225,10 @@ export class Companies {
     );
   }
 
-  /** Disqualified-director records across the company's officers. */
+  /**
+   * Disqualified-director records across the company's officers. Can answer 403
+   * `people_screening_off`.
+   */
   async disqualifications(
     companyNumber: string,
     options: PurposeOptions = {},
@@ -235,7 +242,10 @@ export class Companies {
     );
   }
 
-  /** Disqualification record for one officer of this company. */
+  /**
+   * Disqualification record for one officer of this company. Can answer 403
+   * `people_screening_off`.
+   */
   async officerDisqualification(
     companyNumber: string,
     officerId: string,

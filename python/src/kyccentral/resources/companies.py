@@ -140,14 +140,20 @@ class Companies(SyncResource):
         )
 
     def get(self, company_number: str) -> JSON:
-        """The company profile: name, status, type, dates, address, SIC codes."""
+        """The company profile: name, status, type, dates, address, SIC codes.
+
+        Called without an API key this returns the database copy only; the fields
+        that were not loaded are named in ``_live_fields_not_loaded``.
+        """
         return self._get(f"/companies/{_seg(company_number, 'company_number')}")
 
     def dossier(self, company_number: str) -> JSON:
         """Profile, officers, PSCs, charges, insolvency and filings in one call.
 
         Cheaper than issuing each lookup separately when you need the full
-        picture — one request against your rate limit instead of six.
+        picture — one request against your rate limit instead of six. Called
+        without an API key this returns the database copy only; the fields that
+        were not loaded are named in ``_live_fields_not_loaded``.
         """
         return self._get(f"/companies/{_seg(company_number, 'company_number')}/dossier")
 
@@ -242,7 +248,7 @@ class Companies(SyncResource):
 
         Returns ``{"items": [...]}``: the full charge-holder list and
         level-of-influence signals for each. Empty until
-        ``extract_charge_registration`` has been run.
+        ``extract_charge_registration`` has been run. **Requires an API key.**
         """
         return self._get(
             f"/companies/{_seg(company_number, 'company_number')}/charges/registrations"

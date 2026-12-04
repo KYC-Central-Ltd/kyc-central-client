@@ -1,5 +1,10 @@
 defmodule KYCCentral.Charity do
-  @moduledoc "Charity Commission for England and Wales lookups."
+  @moduledoc """
+  Charity Commission for England and Wales lookups.
+
+  These can answer 503 "<Name> lookups are switched off." when the operator
+  disables the registry.
+  """
 
   import KYCCentral.Transport, only: [segment: 2]
 

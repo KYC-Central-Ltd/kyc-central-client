@@ -61,6 +61,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Docs only: sanctions `screen` / `entities` / `screenNames`, Offshore Leaks
+  `screenCompany` / `node` / `screenNames`, `companies.chargeRegistrations` and
+  `companies.pscChainTree` need an API key (the last also Professional) and are no longer
+  listed as anonymous; anonymous `companies.get` / `dossier` return the database copy only
+  (`_live_fields_not_loaded`); person-screening routes can answer 403
+  `people_screening_off` (with an example); company-mode routes report
+  `people_not_screened`, and sanctions `screen` / `entities` report `people_excluded`;
+  queued assessments can only be polled by the key that started them, and a full queue
+  answers 429 with `Retry-After`; adverse-media articles no longer carry `snippet` /
+  `description` and gain `age_band` and `name_match_in`; charity routes can answer 503
+  when the operator disables the registry.
 - **Behaviour change:** an unrecognised or missing rule status now maps to `'unknown'`
   instead of `'not_evaluated'`, to match how severities fail safe.
 - **Breaking default change:** the API no longer checks FCA by default in `kyc.assess`.

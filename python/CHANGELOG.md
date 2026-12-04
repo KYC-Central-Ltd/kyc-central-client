@@ -66,6 +66,25 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Docs: these routes now need an API key, so they are no longer listed as anonymous:
+  `sanctions.screen`, `entities`, `screen_names`; `offshore_leaks.screen_company`, `node`,
+  `screen_names`; and `companies.charge_registrations`. `companies.psc_chain_tree` needs a
+  Professional subscription. Sanctions and Offshore Leaks `status` / `meta` stay anonymous.
+  Anonymous `companies.get` and dossier calls return the database copy only, with the
+  fields that were not loaded named in `_live_fields_not_loaded`.
+- Docs: person-screening routes can answer 403 with
+  `{"detail": {"code": "people_screening_off", "reason": ..., "role": ...}}`, surfaced as
+  `PermissionDeniedError` with the body on `.body` (README has an example). Company-mode
+  routes report `people_not_screened`; `sanctions.screen` and `entities` report
+  `people_excluded` / `people_excluded_reason`. `sanctions.screen` answers 422 for a name
+  under 3 letters or one made only of generic words.
+- Docs: a queued assessment can only be polled with the key or account that started it
+  (anyone else gets 404 "Job not found or expired"), and a full assessment queue answers an
+  API-key caller with 429 and `Retry-After` rather than 202.
+- Docs: adverse-media articles no longer carry `snippet` or `description`, and gain
+  `age_band` and `name_match_in`. Charity routes can answer 503 "<Name> lookups are
+  switched off.".
+
 - **Behaviour change:** an unrecognised or missing rule status now maps to
   `RuleStatus.UNKNOWN` instead of `NOT_EVALUATED`, matching how unknown severities fail
   safe. Code that treated `NOT_EVALUATED` as the catch-all should handle `UNKNOWN`.

@@ -21,7 +21,12 @@ defmodule KYCCentral do
   `KYCCENTRAL_API_KEY`, or pass `:api_key` to `new/1`.
 
   A key is not always required: reference and lookup endpoints work anonymously
-  at a lower rate limit. Assessments and the AI endpoints always need one.
+  at a lower rate limit. Assessments, the AI endpoints, sanctions `screen`,
+  `entities` and `screen_names`, and Offshore Leaks `screen_names`, `screen_company`
+  and `node` always need one. Sanctions and Offshore Leaks `status`/`meta` stay
+  anonymous. Anonymous `Companies.get/2` and `Companies.dossier/2` return the
+  database copy only; fields that were not loaded are named in
+  `_live_fields_not_loaded`.
 
   ## The client struct
 

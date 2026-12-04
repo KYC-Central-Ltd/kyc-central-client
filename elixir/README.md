@@ -88,10 +88,17 @@ client = KYCCentral.new()
 client = KYCCentral.new(api_key: "your_key")
 ```
 
-**A key is not always required.** Reference and lookup endpoints — company search,
-sanctions screening, FATF jurisdictions, health — work anonymously at a lower rate limit,
-which makes the library easy to try before you sign up. Assessments
-(`KYCCentral.KYC.assess/3`) and the AI endpoints always need a key.
+**A key is not always required.** Reference and lookup endpoints — company search and
+lookups, sanctions and Offshore Leaks `status`/`meta`, FATF jurisdictions, health — work
+anonymously at a lower rate limit, which makes the library easy to try before you sign
+up. Anonymous `Companies.get/2` and `Companies.dossier/2` calls return the database copy
+only; the fields that were not loaded are named in `_live_fields_not_loaded`.
+
+These now need a key: assessments (`KYCCentral.KYC.assess/3`), the AI endpoints,
+sanctions `screen/3`, `entities/2` and `screen_names/3`, Offshore Leaks
+`screen_names/3`, `screen_company/3` and `node/3`, and
+`Companies.charge_registrations/2`. `Companies.psc_chain_tree/3` needs a Professional
+subscription.
 
 `KYCCentral.new/1` returns a plain struct. It starts no processes and opens no
 connections, so there is nothing to supervise and nothing to close — build one and pass
@@ -258,7 +265,10 @@ only.
 
 A cold assessment can take longer than a sensible HTTP timeout, so the API may answer
 `202 Accepted` with a job id instead of holding the connection open. This client polls
-the job and returns the finished assessment either way:
+the job and returns the finished assessment either way. A queued assessment can only be
+polled with the same key or account that started it; any other caller gets 404 "Job not
+found or expired". When the assessment queue is at capacity, an API-key caller gets 429
+with `Retry-After` instead of a 202, which the retry policy below already covers.
 
 ```elixir
 KYCCentral.KYC.assess(client, "00445790")                       # blocks until done
@@ -295,7 +305,7 @@ end
 |---|---|---|
 | `:bad_request` | 400 | Malformed request |
 | `:authentication` | 401 | Missing or invalid API key |
-| `:permission_denied` | 403 | Endpoint needs an active Professional subscription |
+| `:permission_denied` | 403 | Endpoint needs an active Professional subscription, or person screening is switched off (`people_screening_off`) |
 | `:not_found` | 404 | No such company, officer, charge, rule or rule set |
 | `:unprocessable_entity` | 422 | Failed the API's validation — see `:body` |
 | `:rate_limit` | 429 | Rate limit or monthly free quota — see `:retry_after` |
@@ -306,6 +316,32 @@ end
 
 `KYCCentral.Error` is an exception, so `raise error` works when you would rather not
 handle a failure locally.
+
+### Person screening switched off
+
+The person-screening routes (`Sanctions.screen_names/3`, `OffshoreLeaks.screen_names/3`,
+`OffshoreLeaks.node/3`, `News.search_names/3`, `Companies.disqualifications/3` and
+`Companies.officer_disqualification/4`) can answer **403** when the account has person
+screening switched off. It surfaces as `:permission_denied` with the response on `:body`:
+
+```elixir
+case KYCCentral.Sanctions.screen_names(client, ["Alice Example"]) do
+  {:error, %KYCCentral.Error{kind: :permission_denied, body: %{"detail" => %{"code" => "people_screening_off"} = detail}}} ->
+    {:people_screening_off, detail["reason"], detail["role"]}
+
+  other ->
+    other
+end
+```
+
+Company-mode routes (`Sanctions.screen_company/3`, `News.screen_entities/3`) report
+`people_not_screened` (an integer) instead. `Sanctions.screen/3` and `entities/2` report
+`people_excluded` and `people_excluded_reason`. People who were not screened are not
+people who were cleared. `Sanctions.screen/3` answers 422 for a name under 3 letters or
+one made only of generic words.
+
+Charity routes can answer 503 "<Name> lookups are switched off." when the operator
+disables the registry.
 
 ## Retries, timeouts and TLS
 

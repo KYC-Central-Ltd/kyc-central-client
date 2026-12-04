@@ -84,6 +84,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Docs now say which routes need a key (sanctions `screen`/`entities`/`screen_names`,
+  Offshore Leaks `screen_names`/`screen_company`/`node`,
+  `Companies.charge_registrations/2`; `psc_chain_tree/3` needs Professional), that
+  anonymous `Companies.get/2` and `dossier/2` return the database copy only
+  (`_live_fields_not_loaded`), that person-screening routes can answer 403
+  `people_screening_off`, that a queued job can only be polled by its starter and a full
+  queue answers 429, that adverse-media articles no longer carry `snippet` or
+  `description` and gain `age_band` and `name_match_in`, and that charity routes can
+  answer 503 when switched off.
 - Docs for `Reports.data/3` and `Analysis.company/3` now name `context.adverse_media_review`;
   the old `context.adverse_media` key is silently ignored by the API.
 

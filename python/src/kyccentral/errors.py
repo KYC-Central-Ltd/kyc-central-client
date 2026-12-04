@@ -86,8 +86,9 @@ class BadRequestError(APIStatusError):
 class AuthenticationError(APIStatusError):
     """401 — no API key was sent, or the key is not valid.
 
-    Most endpoints work anonymously at a reduced rate limit, but
-    ``client.kyc.assess()`` and the AI endpoints always require a key.
+    Reference and lookup endpoints work anonymously at a reduced rate limit, but
+    ``client.kyc.assess()``, the AI endpoints and the sanctions and Offshore Leaks
+    screening calls require a key.
     """
 
 
@@ -97,6 +98,11 @@ class PermissionDeniedError(APIStatusError):
     In practice this almost always means an active Professional subscription is
     required, or that an existing subscription is past due or cancelled. The
     :attr:`~APIStatusError.detail` message says which.
+
+    Person-screening routes also answer 403 when person screening is switched off
+    for the account. The body is
+    ``{"detail": {"code": "people_screening_off", "reason": ..., "role": ...}}``,
+    so read it from :attr:`~APIStatusError.body`.
     """
 
 

@@ -13,6 +13,9 @@ defmodule KYCCentral.Jobs do
   Current state of a job: `%{"job_id" => ..., "status" => ..., "result" => ...}`.
 
   `status` is one of `"queued"`, `"running"`, `"done"` or `"error"`.
+
+  A job can only be polled with the same key or account that started it; any other
+  caller gets 404 "Job not found or expired".
   """
   @spec get(KYCCentral.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
   def get(client, job_id) do
@@ -57,7 +60,9 @@ defmodule KYCCentral.KYC do
 
   A cold assessment fans out to a dozen upstream sources and can take longer than
   a sensible HTTP timeout, so the API may accept the request with `202 Accepted`
-  and a job id instead of holding the connection open. This module hides that: it
+  and a job id instead of holding the connection open. When the assessment queue is
+  at capacity an API-key caller gets 429 with `Retry-After` instead of a 202, which
+  the client's retry policy covers. This module hides the queueing: it
   polls the job to completion and returns the finished
   `t:KYCCentral.Assessment.t/0` either way. Pass `wait: false` to get the raw
   envelope back and drive the polling yourself.

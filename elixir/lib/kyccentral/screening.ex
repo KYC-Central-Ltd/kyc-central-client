@@ -173,6 +173,10 @@ defmodule KYCCentral.News do
   Name matching against news results is noisy by nature, so a hit here is a lead
   to review, not a finding. In an assessment these only raise a low-severity
   `ADVERSE_MEDIA_UNCONFIRMED` flag until an analyst confirms the article.
+
+  Result articles no longer carry `snippet` or `description`, and gain `age_band` and
+  `name_match_in`. `search_names/3` can answer 403 `people_screening_off` when
+  person screening is switched off for the account.
   """
 
   import KYCCentral.Transport, only: [names_body: 2, segment: 2]

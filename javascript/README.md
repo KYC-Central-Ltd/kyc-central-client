@@ -87,9 +87,14 @@ const client = new KYCCentral({ apiKey: 'your_key' });
 ```
 
 **A key is not always required.** Reference and lookup endpoints — company search,
-sanctions screening, FATF jurisdictions, health — work anonymously at a lower rate
-limit, which makes the library easy to try before you sign up. Assessments
-(`client.kyc.assess`) and the AI endpoints always need a key.
+company lookups, sanctions and Offshore Leaks `status` / `meta`, FATF jurisdictions,
+sector-registry variant search, health — work anonymously at a lower rate limit, which
+makes the library easy to try before you sign up. Assessments (`client.kyc.assess`), the
+AI endpoints, sanctions `screen` / `entities` / `screenNames`, Offshore Leaks
+`screenCompany` / `node` / `screenNames`, `companies.chargeRegistrations` and
+`companies.pscChainTree` (Professional) need a key. Anonymous `companies.get` and
+`companies.dossier` return the database copy only; the fields that were not loaded are
+named in `_live_fields_not_loaded`.
 
 ## Quick start
 
@@ -201,6 +206,10 @@ for, not what failed. They still mean those screens did not run, so an absent fl
 is not evidence of a clean result: check them before relying on the result. `isClear`
 only means no flags were raised.
 
+Adverse-media articles carry no `snippet` or `description`; they do carry `age_band` and
+`name_match_in`. Charity routes can answer 503 "<Name> lookups are switched off." when the
+operator disables the registry.
+
 ### Confirming and dismissing noisy matches
 
 Adverse media and Offshore Leaks matching is fuzzy, so a match starts as a
@@ -250,6 +259,36 @@ applies. A bad value gets a 422 with code `invalid_purpose`; the client does not
 it. They are query parameters on the GET and batch calls and body fields on
 `analysis.company` and `reports.data`. Several person-screening calls also take
 `companyNumber`, the company the lookup is about (a query parameter, even on POST).
+
+### Person screening can be switched off
+
+The person-screening calls (`sanctions.screenNames`, `offshoreLeaks.screenNames`,
+`offshoreLeaks.node`, `news.searchNames`, `companies.disqualifications` and
+`companies.officerDisqualification`) can answer **403** with a body of
+`{ "detail": { "code": "people_screening_off", "reason": ..., "role": ... } }`. It
+surfaces as `PermissionDeniedError` with the body attached:
+
+```ts
+try {
+  await client.sanctions.screenNames(['Jane Example']);
+} catch (error) {
+  if (
+    error instanceof PermissionDeniedError &&
+    error.body?.detail?.code === 'people_screening_off'
+  ) {
+    console.log('Person screening is off:', error.body.detail.reason, error.body.detail.role);
+  } else {
+    throw error;
+  }
+}
+```
+
+Company-mode routes (`sanctions.screenCompany`, `news.screenEntities`,
+`offshoreLeaks.screenCompany`, `news.screenCompany`) report `people_not_screened` (an
+integer): people who were shown but not screened, so a non-zero count is not a clean
+result for them. `sanctions.screen` and `sanctions.entities` report `people_excluded` and
+`people_excluded_reason`. `sanctions.screen` answers 422 for a name under 3 letters or
+one made only of generic words.
 
 ### Queued assessments are handled for you
 

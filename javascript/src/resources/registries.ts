@@ -13,7 +13,10 @@ export interface CharityOptions extends CallOptions {
 export const SECTOR_REGISTRIES = ['gambling', 'hmrc_mlr', 'sra', 'cqc'] as const;
 export type SectorRegistry = (typeof SECTOR_REGISTRIES)[number];
 
-/** Charity Commission for England and Wales lookups. */
+/**
+ * Charity Commission for England and Wales lookups. A call can answer 503
+ * "<Name> lookups are switched off." when the operator disables the registry.
+ */
 export class Charity {
   constructor(private readonly transport: Transport) {}
 

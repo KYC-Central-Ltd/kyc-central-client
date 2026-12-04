@@ -2,8 +2,10 @@ defmodule KYCCentral.Companies do
   @moduledoc """
   Companies House company, officer, PSC, charge and filing data.
 
-  Available on every plan, except the four endpoints marked
-  **Professional plan**.
+  Available on every plan, except the endpoints marked **Professional plan**.
+
+  Called without an API key, `get/2` and `dossier/2` return the database copy only;
+  the fields that were not loaded are named in `_live_fields_not_loaded`.
 
   Company numbers are Companies House registration numbers — up to eight
   alphanumeric characters, e.g. `"00445790"` or `"SC123456"`. Leading zeroes are
@@ -204,6 +206,7 @@ defmodule KYCCentral.Companies do
   Charge registration records already extracted for this company, as
   `%{"items" => [...]}`: the full charge-holder list and level-of-influence
   signals for each. Empty until `extract_charge_registration/3` has been run.
+  **Requires an API key.**
   """
   @spec charge_registrations(KYCCentral.t(), String.t()) :: result()
   def charge_registrations(client, company_number) do

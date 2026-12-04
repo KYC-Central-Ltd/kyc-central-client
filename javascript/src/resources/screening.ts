@@ -145,6 +145,12 @@ function normaliseEntities(entities: readonly SearchEntity[]): { entities: JsonO
  * Matching is approximate — these lists carry transliterated names, aliases and
  * date-of-birth ranges — so treat every hit as a candidate for human review
  * rather than a confirmed match.
+ *
+ * `status` and `meta` work anonymously; `screen`, `entities`, `screenNames` and
+ * `screenCompany` need an API key. `screen` and `entities` report `people_excluded` /
+ * `people_excluded_reason`; `screen` answers 422 for a name under 3 letters or one made
+ * only of generic words. Person-screening calls (`screenNames`) can answer 403
+ * `people_screening_off`.
  */
 export class Sanctions {
   constructor(private readonly transport: Transport) {}
@@ -233,6 +239,8 @@ export class Sanctions {
  * Name matching against news results is noisy by nature, so a hit here is a lead
  * to review, not a finding. In an assessment these only raise a low-severity
  * `ADVERSE_MEDIA_UNCONFIRMED` flag until an analyst confirms the article.
+ * Articles carry no `snippet` or `description`; they carry `age_band` and
+ * `name_match_in`. `searchNames` can answer 403 `people_screening_off`.
  */
 export class News {
   constructor(private readonly transport: Transport) {}
@@ -345,6 +353,10 @@ export class News {
  * Covers the Panama, Paradise and Pandora Papers plus the Offshore Leaks and
  * Bahamas Leaks datasets. As with adverse media, matches are name-based and
  * unconfirmed hits only raise a low-severity flag in an assessment.
+ *
+ * `status` works anonymously; the screening calls need an API key. `screenNames` and
+ * `node` can answer 403 `people_screening_off`; `screenCompany` reports
+ * `people_not_screened`.
  */
 export class OffshoreLeaks {
   constructor(private readonly transport: Transport) {}

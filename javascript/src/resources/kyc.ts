@@ -149,6 +149,11 @@ export class Jobs {
    * Current state of a job.
    *
    * `status` is one of `queued`, `running`, `done` or `error`.
+   *
+   * A queued assessment can only be polled with the same key or account that started it;
+   * any other caller gets 404 "Job not found or expired". When the assessment queue is
+   * at capacity, an API-key caller gets 429 with `Retry-After`, not a 202; the retry
+   * policy covers this.
    */
   async get(jobId: string, options: CallOptions = {}): Promise<QueuedJob> {
     return this.transport.get(`/jobs/${seg(jobId, 'jobId')}`, options);

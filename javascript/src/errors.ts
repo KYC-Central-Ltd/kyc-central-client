@@ -68,8 +68,9 @@ export class BadRequestError extends APIStatusError {}
 /**
  * 401 — no API key was sent, or the key is not valid.
  *
- * Most endpoints work anonymously at a reduced rate limit, but `kyc.assess()`
- * and the AI endpoints always require a key.
+ * Reference and lookup endpoints work anonymously at a reduced rate limit, but
+ * `kyc.assess()`, the AI endpoints and person/company screening (sanctions, Offshore
+ * Leaks) require a key.
  */
 export class AuthenticationError extends APIStatusError {}
 
@@ -78,6 +79,9 @@ export class AuthenticationError extends APIStatusError {}
  *
  * Almost always means an active Professional subscription is required, or that
  * an existing subscription is past due or cancelled. `detail` says which.
+ *
+ * Person-screening routes also answer 403 when person screening is switched off, with
+ * `body.detail` of `{ code: "people_screening_off", reason, role }`.
  */
 export class PermissionDeniedError extends APIStatusError {}
 

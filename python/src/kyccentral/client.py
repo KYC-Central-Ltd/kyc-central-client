@@ -27,10 +27,10 @@ class KYCCentral:
 
     Args:
         api_key: Your API key. Falls back to the ``KYCCENTRAL_API_KEY``
-            environment variable. May be omitted entirely: most reference and
-            lookup endpoints work anonymously at a lower rate limit, but
-            :meth:`~kyccentral.resources.kyc.Kyc.assess` and the AI endpoints
-            always need a key.
+            environment variable. May be omitted entirely: reference and lookup
+            endpoints work anonymously at a lower rate limit, but
+            :meth:`~kyccentral.resources.kyc.Kyc.assess`, the AI endpoints and the
+            sanctions and Offshore Leaks screening calls need a key.
         base_url: API root. Falls back to ``KYCCENTRAL_BASE_URL``, then to
             production.
         timeout: Per-request timeout in seconds. Ignored when ``http_client`` is
