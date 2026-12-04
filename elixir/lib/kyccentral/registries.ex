@@ -41,6 +41,50 @@ defmodule KYCCentral.Charity do
   end
 end
 
+defmodule KYCCentral.SectorRegistries do
+  @moduledoc """
+  Sector register lookups (gambling, HMRC money laundering supervision, SRA, CQC).
+  """
+
+  import KYCCentral.Transport, only: [segment: 2]
+
+  alias KYCCentral.{Error, Transport}
+
+  @registries ~w(gambling hmrc_mlr sra cqc)
+
+  @doc "The registry names `variant_search/3` accepts."
+  @spec registries() :: [String.t()]
+  def registries, do: @registries
+
+  @doc """
+  Search a register under the company's other names, from the database copy only.
+
+  `registry` is one of `"gambling"`, `"hmrc_mlr"`, `"sra"` or `"cqc"`; anything
+  else returns an `:invalid_argument` error without a request. Matching is
+  approximate, so treat a hit as a candidate for review. Available without an API
+  key. Rate limit: 24 requests a minute per IP, 60 a minute per key.
+  """
+  @spec variant_search(KYCCentral.t(), String.t(), String.t()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def variant_search(client, registry, company_number) do
+    with :ok <- validate_registry(registry),
+         {:ok, number} <- segment(company_number, "company_number") do
+      Transport.request(client, :get, "/sector-registries/#{registry}/variant-search",
+        params: [company_number: number]
+      )
+    end
+  end
+
+  defp validate_registry(registry) when registry in @registries, do: :ok
+
+  defp validate_registry(registry) do
+    {:error,
+     Error.invalid_argument(
+       "registry must be one of #{Enum.join(@registries, ", ")}, got #{inspect(registry)}"
+     )}
+  end
+end
+
 defmodule KYCCentral.Jurisdictions do
   @moduledoc """
   FATF high-risk and increased-monitoring jurisdiction reference data.

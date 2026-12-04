@@ -7,6 +7,42 @@ import type { CallOptions } from './companies.js';
 /** Declared in the API schema for the batch sanctions and offshore-leaks endpoints. */
 export const MAX_SCREEN_NAMES = 500;
 
+/** Declared in the API schema for `news.resolvedLinks`. */
+export const MAX_RESOLVED_LINKS = 200;
+
+/**
+ * Values accepted for `purpose`: why the lookup is being run. `other` requires
+ * `purposeText` (at most 300 characters). Without a purpose, the account's default
+ * applies. A bad value gets a 422 with code `invalid_purpose`; the client does not
+ * validate it.
+ */
+export const PURPOSES = [
+  'cdd_onboarding',
+  'ongoing_monitoring',
+  'counterparty_check',
+  'sanctions_compliance',
+  'fraud_prevention',
+  'other',
+] as const;
+export type Purpose = (typeof PURPOSES)[number];
+
+export interface PurposeOptions extends CallOptions {
+  /** Why the lookup is being run; see {@link PURPOSES}. */
+  purpose?: Purpose;
+  /** Required when `purpose` is `other`. At most 300 characters. */
+  purposeText?: string;
+}
+
+/** Options for company-mode screening calls. */
+export type ScreenCompanyOptions = PurposeOptions;
+
+export interface ScreenEntitiesOptions extends PurposeOptions {
+  /** Overseas-entity links an analyst has confirmed. Sent as repeated `confirmed_overseas_entity_link`. */
+  confirmedOverseasEntityLinks?: string[];
+  /** Overseas-entity links an analyst has dismissed. Sent as repeated `dismissed_overseas_entity_link`. */
+  dismissedOverseasEntityLinks?: string[];
+}
+
 export interface ScreenOptions extends CallOptions {
   /**
    * Fuzzy-match threshold, an integer from 1 to 100. Overrides the server default;
@@ -98,6 +134,27 @@ export class Sanctions {
     });
   }
 
+  /**
+   * Screen a company and its officers and PSCs against the sanctions lists.
+   * **Requires an API key.** Matching is approximate: every hit is a candidate for
+   * review. The response has `people_not_screened` (int), the number of people who
+   * were shown but not screened, so a result with a non-zero count is not a clean
+   * result for those people.
+   */
+  async screenCompany(
+    companyNumber: string,
+    options: ScreenCompanyOptions = {},
+  ): Promise<JsonObject> {
+    return this.transport.get('/sanctions/screen-company', {
+      params: {
+        company_number: seg(companyNumber, 'companyNumber'),
+        purpose: options.purpose,
+        purpose_text: options.purposeText,
+      },
+      signal: options.signal,
+    });
+  }
+
   /** Browse the underlying sanctions entities. */
   async entities(options: EntitiesOptions = {}): Promise<JsonObject> {
     return this.transport.get('/sanctions/entities', {
@@ -144,6 +201,47 @@ export class News {
   ): Promise<JsonObject> {
     return this.transport.post('/news/search-entities', {
       body: normaliseEntities(entities),
+      signal: options.signal,
+    });
+  }
+
+  /**
+   * The entities (company, officers, PSCs, with source tags) that {@link searchEntities}
+   * takes, built from a company number. **Requires an active Professional subscription.**
+   */
+  async screenEntities(
+    companyNumber: string,
+    options: ScreenEntitiesOptions = {},
+  ): Promise<JsonObject> {
+    return this.transport.get('/news/screen-entities', {
+      params: {
+        company_number: seg(companyNumber, 'companyNumber'),
+        confirmed_overseas_entity_link: options.confirmedOverseasEntityLinks,
+        dismissed_overseas_entity_link: options.dismissedOverseasEntityLinks,
+        purpose: options.purpose,
+        purpose_text: options.purposeText,
+      },
+      signal: options.signal,
+    });
+  }
+
+  /** Poll a pending {@link searchEntities} call by its `search_id`. */
+  async searchEntitiesResult(searchId: string, options: CallOptions = {}): Promise<JsonObject> {
+    return this.transport.get(`/news/search-entities/${seg(searchId, 'searchId')}`, options);
+  }
+
+  /**
+   * Resolve publisher links from cache only, for up to 200 URLs. Any signed-in key.
+   *
+   * @throws {TypeError} `urls` is empty or has more than 200 entries.
+   */
+  async resolvedLinks(urls: readonly string[], options: CallOptions = {}): Promise<JsonObject> {
+    if (urls.length === 0) throw new TypeError('urls must contain at least one entry');
+    if (urls.length > MAX_RESOLVED_LINKS) {
+      throw new TypeError(`urls accepts at most ${MAX_RESOLVED_LINKS} entries, got ${urls.length}`);
+    }
+    return this.transport.post('/news/resolved-links', {
+      body: { urls: [...urls] },
       signal: options.signal,
     });
   }

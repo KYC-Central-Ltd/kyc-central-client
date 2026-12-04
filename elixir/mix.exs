@@ -89,6 +89,7 @@ defmodule KYCCentral.MixProject do
         ],
         "Registries and reference data": [
           KYCCentral.Charity,
+          KYCCentral.SectorRegistries,
           KYCCentral.Jurisdictions,
           KYCCentral.OffshoreJurisdictions
         ],

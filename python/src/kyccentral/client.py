@@ -86,6 +86,8 @@ class KYCCentral:
         self.gleif = _r.Gleif(self._transport)
         #: Charity Commission lookups.
         self.charity = _r.Charity(self._transport)
+        #: Sector registers (gambling, HMRC MLR, SRA, CQC) searched by name variants.
+        self.sector_registries = _r.SectorRegistries(self._transport)
         #: FATF jurisdiction reference data.
         self.jurisdictions = _r.Jurisdictions(self._transport)
         #: Offshore jurisdiction reference data.
@@ -180,6 +182,7 @@ class AsyncKYCCentral:
         self.offshore_leaks = _r.AsyncOffshoreLeaks(self._transport)
         self.gleif = _r.AsyncGleif(self._transport)
         self.charity = _r.AsyncCharity(self._transport)
+        self.sector_registries = _r.AsyncSectorRegistries(self._transport)
         self.jurisdictions = _r.AsyncJurisdictions(self._transport)
         self.offshore_jurisdictions = _r.AsyncOffshoreJurisdictions(self._transport)
         self.analysis = _r.AsyncAnalysis(self._transport)

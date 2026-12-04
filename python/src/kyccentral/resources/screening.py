@@ -5,7 +5,14 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from .._transport import AsyncResource, SyncResource, _names_body, _seg
+from .._transport import (
+    AsyncResource,
+    SyncResource,
+    _names_body,
+    _overseas_link_params,
+    _purpose_params,
+    _seg,
+)
 
 __all__ = [
     "AsyncGleif",
@@ -22,6 +29,19 @@ JSON = dict[str, Any]
 
 #: Declared in the API schema for the batch sanctions and offshore-leaks endpoints.
 MAX_SCREEN_NAMES = 500
+
+#: Declared in the API schema for ``news.resolved_links``.
+MAX_RESOLVED_LINKS = 200
+
+
+def _resolved_links_body(urls: Sequence[str]) -> JSON:
+    """Validate the ``{"urls": [...]}`` body for ``news.resolved_links``."""
+    url_list = list(urls)
+    if not url_list:
+        raise ValueError("urls must contain at least one entry")
+    if len(url_list) > MAX_RESOLVED_LINKS:
+        raise ValueError(f"urls accepts at most {MAX_RESOLVED_LINKS} entries, got {len(url_list)}")
+    return {"urls": url_list}
 
 
 def _entities_body(entities: Iterable[Mapping[str, Any]]) -> JSON:
@@ -105,6 +125,40 @@ class Sanctions(SyncResource):
             "/sanctions/screen-names", json=_names_body(names, limit=MAX_SCREEN_NAMES)
         )
 
+    def screen_company(
+        self,
+        company_number: str,
+        *,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
+        """Screen a company and its officers and PSCs against the sanctions lists.
+
+        Screens the company's current and previous names, and the officers, PSCs,
+        charge holders and overseas owners your account's declaration covers
+        (companies in every role are always screened). **Requires an API key.**
+
+        Returns the assessment's grouping (``company``, ``officers``, ``pscs``,
+        ``charge_holders``, ``overseas_owners``) plus ``people_not_screened``, the
+        number of people left out (0 when none were). A person who was not
+        screened is not a person who was cleared: a result with
+        ``people_not_screened`` above zero is not a clean result for those people.
+        Matching is approximate, so treat every hit as a candidate for review.
+
+        Args:
+            company_number: Companies House number to screen.
+            purpose: Why individuals are being screened. See
+                :data:`kyccentral.PURPOSES`.
+            purpose_text: Your own words when ``purpose`` is ``"other"``.
+        """
+        return self._get(
+            "/sanctions/screen-company",
+            params={
+                "company_number": _seg(company_number, "company_number"),
+                **_purpose_params(purpose, purpose_text),
+            },
+        )
+
     def entities(
         self,
         *,
@@ -159,6 +213,22 @@ class AsyncSanctions(AsyncResource):
             "/sanctions/screen-names", json=_names_body(names, limit=MAX_SCREEN_NAMES)
         )
 
+    async def screen_company(
+        self,
+        company_number: str,
+        *,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
+        """Screen a company and its officers and PSCs against the sanctions lists."""
+        return await self._get(
+            "/sanctions/screen-company",
+            params={
+                "company_number": _seg(company_number, "company_number"),
+                **_purpose_params(purpose, purpose_text),
+            },
+        )
+
     async def entities(
         self,
         *,
@@ -210,6 +280,73 @@ class News(SyncResource):
             params={"company_number": _seg(company_number, "company_number")},
         )
 
+    def screen_entities(
+        self,
+        company_number: str,
+        *,
+        confirmed_overseas_entity_links: Sequence[str] | None = None,
+        dismissed_overseas_entity_links: Sequence[str] | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
+        """The entities an adverse media search for this company covers.
+
+        Returns the company's current and previous names, active officers, PSCs
+        and extracted outstanding charge holders, each with the alias names
+        searched together, the list (``"company"`` or ``"people"``) it belongs to
+        and its source tags. Pass the list on to :meth:`search_entities` to run
+        the search. This searches nothing and uses no quota. People in roles your
+        account's declaration does not cover are left out and counted in
+        ``people_not_screened``. **Requires a Professional subscription.**
+
+        Args:
+            company_number: Companies House number.
+            confirmed_overseas_entity_links: Analyst-confirmed links between an
+                overseas corporate party and its Register of Overseas Entities
+                registration, each ``"<party name>||<OE number>"``. The linked
+                entity's beneficial owners are searched too.
+            dismissed_overseas_entity_links: Overseas-entity candidates you have
+                rejected for a party, each ``"<party name>||<OE number>"``.
+            purpose: Why individuals are being screened. See
+                :data:`kyccentral.PURPOSES`.
+            purpose_text: Your own words when ``purpose`` is ``"other"``.
+        """
+        return self._get(
+            "/news/screen-entities",
+            params={
+                "company_number": _seg(company_number, "company_number"),
+                **_overseas_link_params(
+                    confirmed_overseas_entity_links, dismissed_overseas_entity_links
+                ),
+                **_purpose_params(purpose, purpose_text),
+            },
+        )
+
+    def search_entities_result(self, search_id: str) -> JSON:
+        """Poll a :meth:`search_entities` call that answered ``pending``.
+
+        Returns the entries finished so far, or the final body once ``status`` is
+        ``"done"`` (``"failed"`` if the search broke). A 404 means an unknown or
+        expired id, or one that belongs to another user. Uses no quota.
+        """
+        return self._get(f"/news/search-entities/{_seg(search_id, 'search_id')}")
+
+    def resolved_links(self, urls: Sequence[str]) -> JSON:
+        """The destinations already known for unresolved Google ``goto`` links.
+
+        Links an earlier search returned can resolve after it answered; this picks
+        them up from cache. It never runs a search and uses no quota. Links with no
+        known destination are left out of the ``{goto_url: {"url", "source"}}``
+        result. Any signed-in key may call it.
+
+        Args:
+            urls: One to 200 links.
+
+        Raises:
+            ValueError: ``urls`` is empty or has more than 200 entries.
+        """
+        return self._post("/news/resolved-links", json=_resolved_links_body(urls))
+
 
 class AsyncNews(AsyncResource):
     """Awaitable mirror of :class:`News`."""
@@ -228,6 +365,35 @@ class AsyncNews(AsyncResource):
             "/news/screen-company",
             params={"company_number": _seg(company_number, "company_number")},
         )
+
+    async def screen_entities(
+        self,
+        company_number: str,
+        *,
+        confirmed_overseas_entity_links: Sequence[str] | None = None,
+        dismissed_overseas_entity_links: Sequence[str] | None = None,
+        purpose: str | None = None,
+        purpose_text: str | None = None,
+    ) -> JSON:
+        """The entities an adverse media search for this company covers."""
+        return await self._get(
+            "/news/screen-entities",
+            params={
+                "company_number": _seg(company_number, "company_number"),
+                **_overseas_link_params(
+                    confirmed_overseas_entity_links, dismissed_overseas_entity_links
+                ),
+                **_purpose_params(purpose, purpose_text),
+            },
+        )
+
+    async def search_entities_result(self, search_id: str) -> JSON:
+        """Poll a :meth:`search_entities` call that answered ``pending``."""
+        return await self._get(f"/news/search-entities/{_seg(search_id, 'search_id')}")
+
+    async def resolved_links(self, urls: Sequence[str]) -> JSON:
+        """The destinations already known for unresolved Google ``goto`` links."""
+        return await self._post("/news/resolved-links", json=_resolved_links_body(urls))
 
 
 class OffshoreLeaks(SyncResource):

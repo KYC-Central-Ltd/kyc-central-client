@@ -8,7 +8,7 @@ defmodule KYCCentral.Sanctions do
   rather than a confirmed match.
   """
 
-  import KYCCentral.Transport, only: [names_body: 2]
+  import KYCCentral.Transport, only: [names_body: 2, segment: 2]
 
   alias KYCCentral.{Error, Transport}
 
@@ -55,6 +55,37 @@ defmodule KYCCentral.Sanctions do
   def screen_names(client, names) do
     with {:ok, body} <- names_body(names, @max_names) do
       Transport.request(client, :post, "/sanctions/screen-names", body: body)
+    end
+  end
+
+  @doc """
+  Screen a company against the sanctions lists as an assessment does: its current
+  and previous names, and the officers, PSCs, charge holders and overseas owners
+  the caller's declaration covers. **Requires an API key.**
+
+  Matching is approximate; every hit is a candidate for review. The response groups
+  results as `company`, `officers`, `pscs`, `charge_holders` and `overseas_owners`,
+  plus `people_not_screened` (an integer): the number of people left out. A
+  non-zero count means those people were not screened, so the result is not a
+  clean result for them.
+
+  ## Options
+
+    * `:purpose` — why the lookup is being run, e.g. `"cdd_onboarding"`. Without one
+      the account's default applies. `"other"` needs `:purpose_text` (300
+      characters at most). An invalid value gets a 422 with code `invalid_purpose`.
+    * `:purpose_text`
+  """
+  @spec screen_company(KYCCentral.t(), String.t(), keyword()) :: result()
+  def screen_company(client, company_number, opts \\ []) do
+    with {:ok, number} <- segment(company_number, "company_number") do
+      params = [
+        company_number: number,
+        purpose: opts[:purpose],
+        purpose_text: opts[:purpose_text]
+      ]
+
+      Transport.request(client, :get, "/sanctions/screen-company", params: params)
     end
   end
 
@@ -132,6 +163,89 @@ defmodule KYCCentral.News do
     with {:ok, number} <- segment(company_number, "company_number") do
       Transport.request(client, :get, "/news/screen-company", params: [company_number: number])
     end
+  end
+
+  @doc """
+  The entities an adverse media search for this company covers: its current and
+  previous names, active officers, PSCs and extracted outstanding charge holders,
+  each with the alias names searched together and the list (`"company"` or
+  `"people"`) it belongs to, plus source tags.
+
+  Searches nothing and uses no quota. Pass the returned entities to
+  `search_entities/2`. People in roles the caller's declaration does not cover are
+  left out and counted in `people_not_screened`, so the entity list is not a
+  complete list of the company's people. **Requires a Professional subscription.**
+
+  ## Options
+
+    * `:confirmed_overseas_entity_links` — analyst-confirmed links between an overseas
+      corporate party and its Register of Overseas Entities registration, each
+      formatted `"<party name>||<OE number>"`. The linked entity's beneficial owners
+      are searched too. Sent as repeated `confirmed_overseas_entity_link` keys.
+    * `:dismissed_overseas_entity_links` — overseas-entity candidates the caller has
+      rejected, in the same format. Sent as repeated `dismissed_overseas_entity_link`
+      keys.
+    * `:purpose`, `:purpose_text` — see `KYCCentral.Sanctions.screen_company/3`.
+  """
+  @spec screen_entities(KYCCentral.t(), String.t(), keyword()) :: result()
+  def screen_entities(client, company_number, opts \\ []) do
+    with {:ok, number} <- segment(company_number, "company_number") do
+      params = [
+        company_number: number,
+        confirmed_overseas_entity_link: opts[:confirmed_overseas_entity_links],
+        dismissed_overseas_entity_link: opts[:dismissed_overseas_entity_links],
+        purpose: opts[:purpose],
+        purpose_text: opts[:purpose_text]
+      ]
+
+      Transport.request(client, :get, "/news/screen-entities", params: params)
+    end
+  end
+
+  @doc """
+  Progress of a `search_entities/3` call that answered `pending`: the entries
+  finished so far, or the final body once `status` is `done` (`failed` if the
+  search broke). A 404 means an unknown or expired id, or one that belongs to
+  another user. Uses no quota.
+  """
+  @spec search_entities_result(KYCCentral.t(), String.t()) :: result()
+  def search_entities_result(client, search_id) do
+    with {:ok, id} <- segment(search_id, "search_id") do
+      Transport.request(client, :get, "/news/search-entities/#{id}")
+    end
+  end
+
+  @max_resolved_links 200
+
+  @doc """
+  The destinations already known for unresolved Google goto links an earlier
+  search returned, as `%{goto_url => %{"url" => ..., "source" => ...}}`.
+
+  Reads only what is already known (the cache): it never runs a search and uses no
+  quota. Links with no known destination, and URLs that are not goto links, are
+  left out. Needs a signed-in key. `urls` must hold between 1 and
+  #{@max_resolved_links} entries, otherwise an `:invalid_argument` error is
+  returned and no request is made.
+  """
+  @spec resolved_links(KYCCentral.t(), [String.t()]) :: result()
+  def resolved_links(client, urls) when is_list(urls) do
+    cond do
+      urls == [] ->
+        {:error, Error.invalid_argument("urls must contain at least one entry")}
+
+      length(urls) > @max_resolved_links ->
+        {:error,
+         Error.invalid_argument(
+           "urls accepts at most #{@max_resolved_links} entries, got #{length(urls)}"
+         )}
+
+      true ->
+        Transport.request(client, :post, "/news/resolved-links", body: %{"urls" => urls})
+    end
+  end
+
+  def resolved_links(_client, _urls) do
+    {:error, Error.invalid_argument("urls must be a list of strings")}
   end
 
   defp entities_body([]) do

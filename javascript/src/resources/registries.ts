@@ -9,6 +9,10 @@ export interface CharityOptions extends CallOptions {
   suffix?: number;
 }
 
+/** Sector registries that {@link SectorRegistries.variantSearch} can search. */
+export const SECTOR_REGISTRIES = ['gambling', 'hmrc_mlr', 'sra', 'cqc'] as const;
+export type SectorRegistry = (typeof SECTOR_REGISTRIES)[number];
+
 /** Charity Commission for England and Wales lookups. */
 export class Charity {
   constructor(private readonly transport: Transport) {}
@@ -37,6 +41,37 @@ export class Charity {
       `/charity/charity/${seg(registrationNumber, 'registrationNumber')}/trustees`,
       options,
     );
+  }
+}
+
+/**
+ * Sector-registry variant-name search: Gambling Commission, HMRC money-laundering
+ * register, SRA and CQC. Matching is approximate, so treat results as candidates for
+ * review. Works anonymously; limited to 24 requests per minute per IP and 60 per key.
+ */
+export class SectorRegistries {
+  constructor(private readonly transport: Transport) {}
+
+  /**
+   * Search one sector registry for a company's name variants.
+   *
+   * @param registry One of `gambling`, `hmrc_mlr`, `sra`, `cqc`.
+   * @throws {TypeError} `registry` is not one of those, or `companyNumber` is blank.
+   */
+  async variantSearch(
+    registry: SectorRegistry,
+    companyNumber: string,
+    options: CallOptions = {},
+  ): Promise<JsonObject> {
+    if (!SECTOR_REGISTRIES.includes(registry)) {
+      throw new TypeError(
+        `registry must be one of ${SECTOR_REGISTRIES.join(', ')}, got '${String(registry)}'`,
+      );
+    }
+    return this.transport.get(`/sector-registries/${seg(registry, 'registry')}/variant-search`, {
+      params: { company_number: seg(companyNumber, 'companyNumber') },
+      signal: options.signal,
+    });
   }
 }
 

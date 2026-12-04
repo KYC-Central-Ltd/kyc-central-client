@@ -74,9 +74,15 @@ export {
 } from './resources/kyc.js';
 
 export {
+  MAX_RESOLVED_LINKS,
   MAX_SCREEN_NAMES,
+  PURPOSES,
   type EntitiesOptions,
   type NodeOptions,
+  type Purpose,
+  type PurposeOptions,
+  type ScreenCompanyOptions,
+  type ScreenEntitiesOptions,
   type ScreenOptions,
   type SearchEntity,
 } from './resources/screening.js';
@@ -86,6 +92,7 @@ export type {
   CallOptions,
   FilingHistoryOptions,
   PageOptions,
+  ParentRegistersOptions,
 } from './resources/companies.js';
 
 export type {
@@ -97,7 +104,11 @@ export type {
   FilingExtractOptions,
 } from './resources/analysis.js';
 
-export type { CharityOptions } from './resources/registries.js';
+export {
+  SECTOR_REGISTRIES,
+  type CharityOptions,
+  type SectorRegistry,
+} from './resources/registries.js';
 
 export type { ReportDataOptions } from './resources/reports.js';
 

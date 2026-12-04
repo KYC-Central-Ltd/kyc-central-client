@@ -23,6 +23,10 @@ defmodule KYCCentral.ResourcesTest do
     {KYCCentral.Companies, :psc_chain_tree, ["00445790"],
      "/v1/companies/00445790/psc-chain-tree"},
     {KYCCentral.Companies, :charges, ["00445790"], "/v1/companies/00445790/charges"},
+    {KYCCentral.Companies, :charge_filings, ["00445790"],
+     "/v1/companies/00445790/charges/filings"},
+    {KYCCentral.Companies, :parent_registers, ["00445790"],
+     "/v1/companies/00445790/ownership/parent-registers"},
     {KYCCentral.Companies, :charge, ["00445790", "chg1"], "/v1/companies/00445790/charges/chg1"},
     {KYCCentral.Companies, :charge_registrations, ["00445790"],
      "/v1/companies/00445790/charges/registrations"},
@@ -56,6 +60,13 @@ defmodule KYCCentral.ResourcesTest do
     {KYCCentral.Sanctions, :meta, [], "/v1/sanctions/meta"},
     {KYCCentral.Sanctions, :screen, ["Alice"], "/v1/sanctions/screen"},
     {KYCCentral.Sanctions, :entities, [], "/v1/sanctions/entities"},
+    {KYCCentral.Sanctions, :screen_company, ["00445790"], "/v1/sanctions/screen-company"},
+    {KYCCentral.News, :screen_entities, ["00445790"], "/v1/news/screen-entities"},
+    {KYCCentral.News, :search_entities_result, ["s-1"], "/v1/news/search-entities/s-1"},
+    {KYCCentral.News, :resolved_links, [["https://news.google.com/goto/1"]],
+     "/v1/news/resolved-links"},
+    {KYCCentral.SectorRegistries, :variant_search, ["gambling", "00445790"],
+     "/v1/sector-registries/gambling/variant-search"},
     {KYCCentral.News, :screen_company, ["00445790"], "/v1/news/screen-company"},
     {KYCCentral.OffshoreLeaks, :status, [], "/v1/offshore-leaks/status"},
     {KYCCentral.OffshoreLeaks, :node, ["n1"], "/v1/offshore-leaks/node/n1"},
@@ -158,6 +169,104 @@ defmodule KYCCentral.ResourcesTest do
 
       assert {:error, %Error{kind: :invalid_argument}} =
                KYCCentral.News.search_entities(client, [])
+    end
+  end
+
+  describe "new endpoints" do
+    test "parent_registers sends repeated singular overseas-entity keys" do
+      {client, agent} = Stub.client([Stub.json(%{})])
+
+      assert {:ok, _} =
+               KYCCentral.Companies.parent_registers(client, "00445790",
+                 confirmed_overseas_entity_links: ["Acme Ltd||OE000001", "Beta Inc||OE000002"],
+                 dismissed_overseas_entity_links: ["Gamma SA||OE000003"]
+               )
+
+      assert Stub.query_values(agent, "confirmed_overseas_entity_link") ==
+               ["Acme Ltd||OE000001", "Beta Inc||OE000002"]
+
+      assert Stub.query_values(agent, "dismissed_overseas_entity_link") == ["Gamma SA||OE000003"]
+    end
+
+    test "sanctions screen_company and news screen_entities send the company number" do
+      {client, agent} = Stub.client([Stub.json(%{})])
+
+      assert {:ok, _} =
+               KYCCentral.Sanctions.screen_company(client, "00445790",
+                 purpose: "other",
+                 purpose_text: "ad hoc"
+               )
+
+      assert {:ok, _} =
+               KYCCentral.News.screen_entities(client, "00445790",
+                 confirmed_overseas_entity_links: ["A||OE1"],
+                 purpose: "cdd_onboarding"
+               )
+
+      assert Stub.query(agent, 0) ==
+               [{"company_number", "00445790"}, {"purpose", "other"}, {"purpose_text", "ad hoc"}]
+
+      assert Stub.query(agent, 1) ==
+               [
+                 {"company_number", "00445790"},
+                 {"confirmed_overseas_entity_link", "A||OE1"},
+                 {"purpose", "cdd_onboarding"}
+               ]
+    end
+
+    test "search_entities_result validates the search id as a path segment" do
+      {client, agent} = Stub.client([Stub.json(%{})])
+
+      assert {:error, %Error{kind: :invalid_argument}} =
+               KYCCentral.News.search_entities_result(client, "  ")
+
+      assert {:ok, _} = KYCCentral.News.search_entities_result(client, "a/b c")
+      assert Stub.path(agent) == "/v1/news/search-entities/a%2Fb%20c"
+      assert Stub.call_count(agent) == 1
+    end
+
+    test "resolved_links posts the urls and enforces 1 to 200 entries" do
+      {client, agent} = Stub.client([Stub.json(%{})])
+
+      assert {:ok, _} = KYCCentral.News.resolved_links(client, ["https://g.example/1"])
+      assert Stub.call(agent).method == :post
+      assert Stub.body(agent) == %{"urls" => ["https://g.example/1"]}
+
+      assert {:error, %Error{kind: :invalid_argument}} =
+               KYCCentral.News.resolved_links(client, [])
+
+      assert {:error, %Error{kind: :invalid_argument, message: message}} =
+               KYCCentral.News.resolved_links(
+                 client,
+                 Enum.map(1..201, &"https://g.example/#{&1}")
+               )
+
+      assert message =~ "at most 200"
+
+      assert {:ok, _} =
+               KYCCentral.News.resolved_links(
+                 client,
+                 Enum.map(1..200, &"https://g.example/#{&1}")
+               )
+
+      assert Stub.call_count(agent) == 2
+    end
+
+    test "variant_search accepts the four registries and rejects anything else" do
+      {client, agent} = Stub.client([Stub.json(%{})])
+
+      for registry <- ~w(gambling hmrc_mlr sra cqc) do
+        assert {:ok, _} = KYCCentral.SectorRegistries.variant_search(client, registry, "00445790")
+      end
+
+      assert Stub.query_value(agent, "company_number", 3) == "00445790"
+      assert Stub.path(agent, 1) == "/v1/sector-registries/hmrc_mlr/variant-search"
+
+      assert {:error, %Error{kind: :invalid_argument, message: message}} =
+               KYCCentral.SectorRegistries.variant_search(client, "fca", "00445790")
+
+      assert message =~ "gambling, hmrc_mlr, sra, cqc"
+      assert Stub.call_count(agent) == 4
     end
   end
 

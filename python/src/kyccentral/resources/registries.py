@@ -10,12 +10,27 @@ __all__ = [
     "AsyncCharity",
     "AsyncJurisdictions",
     "AsyncOffshoreJurisdictions",
+    "AsyncSectorRegistries",
     "Charity",
     "Jurisdictions",
     "OffshoreJurisdictions",
+    "SectorRegistries",
 ]
 
 JSON = dict[str, Any]
+
+#: Registers :meth:`SectorRegistries.variant_search` can search.
+SECTOR_REGISTRIES = ("gambling", "hmrc_mlr", "sra", "cqc")
+
+
+def _variant_search(registry: str, company_number: str) -> tuple[str, JSON]:
+    """Validate the arguments and build the path and query for a variant search."""
+    if registry not in SECTOR_REGISTRIES:
+        raise ValueError(f"registry must be one of {SECTOR_REGISTRIES}, got {registry!r}")
+    return (
+        f"/sector-registries/{_seg(registry, 'registry')}/variant-search",
+        {"company_number": _seg(company_number, "company_number")},
+    )
 
 
 class Charity(SyncResource):
@@ -72,6 +87,41 @@ class AsyncCharity(AsyncResource):
         return await self._get(
             f"/charity/charity/{_seg(registration_number, 'registration_number')}/trustees"
         )
+
+
+class SectorRegistries(SyncResource):
+    """Sector registers searched under a company's other names.
+
+    Reads the database copy of each register only. A match is a name match, so
+    treat it as a lead to confirm against the register itself, not a finding.
+    """
+
+    def variant_search(self, registry: str, company_number: str) -> JSON:
+        """Search one register under the company's other names.
+
+        Available without an API key. Rate limited to 24 requests a minute per IP
+        and 60 a minute per key.
+
+        Args:
+            registry: One of ``"gambling"``, ``"hmrc_mlr"``, ``"sra"`` or ``"cqc"``.
+            company_number: Companies House number of the company whose other
+                names are searched.
+
+        Raises:
+            ValueError: ``registry`` is not one of the four supported registers,
+                or ``company_number`` is blank.
+        """
+        path, params = _variant_search(registry, company_number)
+        return self._get(path, params=params)
+
+
+class AsyncSectorRegistries(AsyncResource):
+    """Awaitable mirror of :class:`SectorRegistries`."""
+
+    async def variant_search(self, registry: str, company_number: str) -> JSON:
+        """Search one register under the company's other names."""
+        path, params = _variant_search(registry, company_number)
+        return await self._get(path, params=params)
 
 
 class Jurisdictions(SyncResource):

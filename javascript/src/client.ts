@@ -4,7 +4,12 @@ import { Transport, type ClientOptions } from './transport.js';
 import { Analysis } from './resources/analysis.js';
 import { Companies, type CallOptions } from './resources/companies.js';
 import { Jobs, Kyc, Rules, RuleSets } from './resources/kyc.js';
-import { Charity, Jurisdictions, OffshoreJurisdictions } from './resources/registries.js';
+import {
+  Charity,
+  Jurisdictions,
+  OffshoreJurisdictions,
+  SectorRegistries,
+} from './resources/registries.js';
 import { Reports } from './resources/reports.js';
 import { Gleif, News, OffshoreLeaks, Sanctions } from './resources/screening.js';
 import type { JsonObject } from './types.js';
@@ -52,6 +57,8 @@ export class KYCCentral {
   readonly gleif: Gleif;
   /** Charity Commission lookups. */
   readonly charity: Charity;
+  /** Sector-registry variant-name search (gambling, HMRC MLR, SRA, CQC). */
+  readonly sectorRegistries: SectorRegistries;
   /** FATF jurisdiction reference data. */
   readonly jurisdictions: Jurisdictions;
   /** Offshore jurisdiction reference data. */
@@ -74,6 +81,7 @@ export class KYCCentral {
     this.offshoreLeaks = new OffshoreLeaks(this.transport);
     this.gleif = new Gleif(this.transport);
     this.charity = new Charity(this.transport);
+    this.sectorRegistries = new SectorRegistries(this.transport);
     this.jurisdictions = new Jurisdictions(this.transport);
     this.offshoreJurisdictions = new OffshoreJurisdictions(this.transport);
     this.analysis = new Analysis(this.transport);

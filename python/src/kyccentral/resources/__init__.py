@@ -22,9 +22,11 @@ from .registries import (
     AsyncCharity,
     AsyncJurisdictions,
     AsyncOffshoreJurisdictions,
+    AsyncSectorRegistries,
     Charity,
     Jurisdictions,
     OffshoreJurisdictions,
+    SectorRegistries,
 )
 from .reports import AsyncReports, Reports
 from .screening import (
@@ -54,6 +56,7 @@ __all__ = [
     "AsyncRuleSets",
     "AsyncRules",
     "AsyncSanctions",
+    "AsyncSectorRegistries",
     "Charity",
     "Companies",
     "Gleif",
@@ -67,4 +70,5 @@ __all__ = [
     "RuleSets",
     "Rules",
     "Sanctions",
+    "SectorRegistries",
 ]

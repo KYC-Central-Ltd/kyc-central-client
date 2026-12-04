@@ -363,6 +363,7 @@ Every documented endpoint is available.
 | `pscStatements(n)`                                         | `GET /companies/{n}/persons-with-significant-control-statements` |
 | `pscChainDepth(n)`                                         | `GET /companies/{n}/psc-chain-depth`                             |
 | `pscChainTree(n)`                                          | `GET /companies/{n}/psc-chain-tree`                              |
+| `chargeFilings(n)`                                         | `GET /companies/{n}/charges/filings`                             |
 | `charges(n)`                                               | `GET /companies/{n}/charges`                                     |
 | `charge(n, chargeId)`                                      | `GET /companies/{n}/charges/{id}`                                |
 | `chargeRegistrations(n)`                                   | `GET /companies/{n}/charges/registrations`                       |
@@ -373,6 +374,7 @@ Every documented endpoint is available.
 | `filingHistory(n, opts?)` **Professional**                 | `GET /companies/{n}/filing-history`                              |
 | `filingExtract(n, transactionId)` **Professional**         | `GET /companies/{n}/filing-history/{tx}/extract`                 |
 | `statementOfCapital(n)` **Professional**                   | `GET /companies/{n}/statement-of-capital`                        |
+| `parentRegisters(n, opts?)` **Professional**               | `GET /companies/{n}/ownership/parent-registers`                  |
 | `extractChargeRegistration(n, chargeKey)` **Professional** | `POST /companies/{n}/charges/registration`                       |
 
 `dossier()` returns profile, officers, PSCs, charges, insolvency and filings in one
@@ -396,20 +398,24 @@ request — cheaper than six separate calls.
 <details>
 <summary><b>Screening</b> — <code>client.sanctions</code>, <code>client.news</code>, <code>client.offshoreLeaks</code></summary>
 
-| Method                                      | Endpoint                             |
-| ------------------------------------------- | ------------------------------------ |
-| `sanctions.status()`                        | `GET /sanctions/status`              |
-| `sanctions.meta()`                          | `GET /sanctions/meta`                |
-| `sanctions.screen(name, opts?)`             | `GET /sanctions/screen`              |
-| `sanctions.screenNames([…])`                | `POST /sanctions/screen-names`       |
-| `sanctions.entities(opts?)`                 | `GET /sanctions/entities`            |
-| `news.searchNames([…])` **Professional**    | `POST /news/search-names`            |
-| `news.searchEntities([…])` **Professional** | `POST /news/search-entities`         |
-| `news.screenCompany(n)` **Professional**    | `GET /news/screen-company`           |
-| `offshoreLeaks.status()`                    | `GET /offshore-leaks/status`         |
-| `offshoreLeaks.screenNames([…])`            | `POST /offshore-leaks/screen-names`  |
-| `offshoreLeaks.screenCompany(n)`            | `GET /offshore-leaks/screen-company` |
-| `offshoreLeaks.node(nodeId, opts?)`         | `GET /offshore-leaks/node/{id}`      |
+| Method                                                 | Endpoint                             |
+| ------------------------------------------------------ | ------------------------------------ |
+| `sanctions.status()`                                   | `GET /sanctions/status`              |
+| `sanctions.meta()`                                     | `GET /sanctions/meta`                |
+| `sanctions.screen(name, opts?)`                        | `GET /sanctions/screen`              |
+| `sanctions.screenNames([…])`                           | `POST /sanctions/screen-names`       |
+| `sanctions.screenCompany(n, opts?)`                    | `GET /sanctions/screen-company`      |
+| `sanctions.entities(opts?)`                            | `GET /sanctions/entities`            |
+| `news.searchNames([…])` **Professional**               | `POST /news/search-names`            |
+| `news.searchEntities([…])` **Professional**            | `POST /news/search-entities`         |
+| `news.screenCompany(n)` **Professional**               | `GET /news/screen-company`           |
+| `news.screenEntities(n, opts?)` **Professional**       | `GET /news/screen-entities`          |
+| `news.searchEntitiesResult(searchId)` **Professional** | `GET /news/search-entities/{id}`     |
+| `news.resolvedLinks([…])`                              | `POST /news/resolved-links`          |
+| `offshoreLeaks.status()`                               | `GET /offshore-leaks/status`         |
+| `offshoreLeaks.screenNames([…])`                       | `POST /offshore-leaks/screen-names`  |
+| `offshoreLeaks.screenCompany(n)`                       | `GET /offshore-leaks/screen-company` |
+| `offshoreLeaks.node(nodeId, opts?)`                    | `GET /offshore-leaks/node/{id}`      |
 
 Sanctions coverage: OFAC (US), UN Security Council, the UK Sanctions List and the EU
 Financial Sanctions Files.
@@ -417,15 +423,16 @@ Financial Sanctions Files.
 </details>
 
 <details>
-<summary><b>Registries</b> — <code>client.gleif</code>, <code>client.charity</code></summary>
+<summary><b>Registries</b> — <code>client.gleif</code>, <code>client.charity</code>, <code>client.sectorRegistries</code></summary>
 
-| Method                      | Endpoint                                |
-| --------------------------- | --------------------------------------- |
-| `gleif.company(n)`          | `GET /gleif/company`                    |
-| `charity.status()`          | `GET /charity/status`                   |
-| `charity.search(q)`         | `GET /charity/search`                   |
-| `charity.get(regno, opts?)` | `GET /charity/charity/{regno}`          |
-| `charity.trustees(regno)`   | `GET /charity/charity/{regno}/trustees` |
+| Method                                        | Endpoint                                           |
+| --------------------------------------------- | -------------------------------------------------- |
+| `gleif.company(n)`                            | `GET /gleif/company`                               |
+| `charity.status()`                            | `GET /charity/status`                              |
+| `charity.search(q)`                           | `GET /charity/search`                              |
+| `charity.get(regno, opts?)`                   | `GET /charity/charity/{regno}`                     |
+| `sectorRegistries.variantSearch(registry, n)` | `GET /sector-registries/{registry}/variant-search` |
+| `charity.trustees(regno)`                     | `GET /charity/charity/{regno}/trustees`            |
 
 </details>
 

@@ -379,7 +379,9 @@ argument.
 | `psc_statements/2` | `GET /companies/{n}/persons-with-significant-control-statements` |
 | `psc_chain_depth/2` | `GET /companies/{n}/psc-chain-depth` |
 | `psc_chain_tree/2` | `GET /companies/{n}/psc-chain-tree` |
+| `parent_registers/3` **Professional** | `GET /companies/{n}/ownership/parent-registers` |
 | `charges/2` | `GET /companies/{n}/charges` |
+| `charge_filings/2` | `GET /companies/{n}/charges/filings` |
 | `charge/3` | `GET /companies/{n}/charges/{id}` |
 | `charge_registrations/2` | `GET /companies/{n}/charges/registrations` |
 | `insolvency/2` | `GET /companies/{n}/insolvency` |
@@ -417,9 +419,13 @@ request — cheaper than six separate calls.
 | `KYCCentral.Sanctions.screen/3` | `GET /sanctions/screen` |
 | `KYCCentral.Sanctions.screen_names/2` | `POST /sanctions/screen-names` |
 | `KYCCentral.Sanctions.entities/2` | `GET /sanctions/entities` |
+| `KYCCentral.Sanctions.screen_company/3` | `GET /sanctions/screen-company` |
 | `KYCCentral.News.search_names/2` **Professional** | `POST /news/search-names` |
 | `KYCCentral.News.search_entities/2` **Professional** | `POST /news/search-entities` |
 | `KYCCentral.News.screen_company/2` **Professional** | `GET /news/screen-company` |
+| `KYCCentral.News.screen_entities/3` **Professional** | `GET /news/screen-entities` |
+| `KYCCentral.News.search_entities_result/2` | `GET /news/search-entities/{id}` |
+| `KYCCentral.News.resolved_links/2` | `POST /news/resolved-links` |
 | `KYCCentral.OffshoreLeaks.status/1` | `GET /offshore-leaks/status` |
 | `KYCCentral.OffshoreLeaks.screen_names/2` | `POST /offshore-leaks/screen-names` |
 | `KYCCentral.OffshoreLeaks.screen_company/2` | `GET /offshore-leaks/screen-company` |
@@ -439,6 +445,7 @@ Financial Sanctions Files.
 | `KYCCentral.Charity.search/2` | `GET /charity/search` |
 | `KYCCentral.Charity.get/3` | `GET /charity/charity/{regno}` |
 | `KYCCentral.Charity.trustees/2` | `GET /charity/charity/{regno}/trustees` |
+| `KYCCentral.SectorRegistries.variant_search/3` | `GET /sector-registries/{registry}/variant-search` |
 | `KYCCentral.Jurisdictions.list/1` | `GET /jurisdictions` |
 | `KYCCentral.Jurisdictions.check/2` | `GET /jurisdictions/check` |
 | `KYCCentral.OffshoreJurisdictions.list/1` | `GET /offshore-jurisdictions` |

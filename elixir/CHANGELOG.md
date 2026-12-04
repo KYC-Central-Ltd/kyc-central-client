@@ -28,6 +28,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   now drops it silently. The default sections are `assessment`, `company_data` and
   `sanctions`.
 
+### Added
+
+- `Companies.charge_filings/2` (`GET /companies/{n}/charges/filings`) and
+  `Companies.parent_registers/3` (`GET /companies/{n}/ownership/parent-registers`, with
+  `:confirmed_overseas_entity_links` / `:dismissed_overseas_entity_links`).
+- `Sanctions.screen_company/3` (`GET /sanctions/screen-company`, needs a key). The
+  response carries `people_not_screened`; a non-zero count is not a clean result.
+- `News.screen_entities/3`, `News.search_entities_result/2` and `News.resolved_links/2`
+  (1 to 200 urls, validated client-side).
+- `KYCCentral.SectorRegistries.variant_search/3`; `registry` is validated against
+  `gambling`, `hmrc_mlr`, `sra`, `cqc`.
+
 ### Fixed
 
 - Docs for `Reports.data/3` and `Analysis.company/3` now name `context.adverse_media_review`;

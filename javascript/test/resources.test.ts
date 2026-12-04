@@ -123,6 +123,37 @@ const CASES: Array<[string, (c: KYCCentral) => Promise<unknown>, string]> = [
   ['charity.search', (c) => c.charity.search('oxfam'), '/v1/charity/search'],
   ['charity.get', (c) => c.charity.get('1234'), '/v1/charity/charity/1234'],
   ['charity.trustees', (c) => c.charity.trustees('1234'), '/v1/charity/charity/1234/trustees'],
+  [
+    'companies.chargeFilings',
+    (c) => c.companies.chargeFilings('00445790'),
+    '/v1/companies/00445790/charges/filings',
+  ],
+  [
+    'companies.parentRegisters',
+    (c) => c.companies.parentRegisters('00445790'),
+    '/v1/companies/00445790/ownership/parent-registers',
+  ],
+  [
+    'sanctions.screenCompany',
+    (c) => c.sanctions.screenCompany('00445790'),
+    '/v1/sanctions/screen-company',
+  ],
+  ['news.screenEntities', (c) => c.news.screenEntities('00445790'), '/v1/news/screen-entities'],
+  [
+    'news.searchEntitiesResult',
+    (c) => c.news.searchEntitiesResult('s1'),
+    '/v1/news/search-entities/s1',
+  ],
+  [
+    'news.resolvedLinks',
+    (c) => c.news.resolvedLinks(['https://example.test/a']),
+    '/v1/news/resolved-links',
+  ],
+  [
+    'sectorRegistries.variantSearch',
+    (c) => c.sectorRegistries.variantSearch('hmrc_mlr', '00445790'),
+    '/v1/sector-registries/hmrc_mlr/variant-search',
+  ],
   ['analysis.status', (c) => c.analysis.status(), '/v1/analysis/status'],
   ['dataSourceHealth', (c) => c.dataSourceHealth(), '/health/data-sources'],
 ];
@@ -132,6 +163,57 @@ describe('endpoint routing', () => {
     const { client: c, fetch } = client();
     await call(c);
     expect(new URL(fetch.mock.calls[0]![0]).pathname).toBe(path);
+  });
+});
+
+describe('new endpoints', () => {
+  it('sends repeated singular overseas-entity link keys on parentRegisters', async () => {
+    const { client: c, fetch } = client();
+    await c.companies.parentRegisters('00445790', {
+      confirmedOverseasEntityLinks: ['a', 'b'],
+      dismissedOverseasEntityLinks: ['c'],
+    });
+    const url = new URL(fetch.mock.calls[0]![0]);
+    expect(url.search).toBe(
+      '?confirmed_overseas_entity_link=a&confirmed_overseas_entity_link=b&dismissed_overseas_entity_link=c',
+    );
+  });
+
+  it('sends company_number and purpose on sanctions.screenCompany and news.screenEntities', async () => {
+    const { client: c, fetch } = client();
+    await c.sanctions.screenCompany('00445790', { purpose: 'other', purposeText: 'why' });
+    await c.news.screenEntities('00445790', { dismissedOverseasEntityLinks: ['x'] });
+    expect(new URL(fetch.mock.calls[0]![0]).search).toBe(
+      '?company_number=00445790&purpose=other&purpose_text=why',
+    );
+    expect(new URL(fetch.mock.calls[1]![0]).search).toBe(
+      '?company_number=00445790&dismissed_overseas_entity_link=x',
+    );
+  });
+
+  it('posts resolved-links urls and validates the count', async () => {
+    const { client: c, fetch } = client();
+    await c.news.resolvedLinks(['https://example.test/a']);
+    expect(fetch.mock.calls[0]![1]!.method).toBe('POST');
+    expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toEqual({
+      urls: ['https://example.test/a'],
+    });
+    await expect(c.news.resolvedLinks([])).rejects.toThrow(TypeError);
+    await expect(c.news.resolvedLinks(Array(201).fill('u'))).rejects.toThrow(/at most 200/);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('validates the sector registry and path segments client-side', async () => {
+    const { client: c, fetch } = client();
+    await expect(c.sectorRegistries.variantSearch('fca' as never, '00445790')).rejects.toThrow(
+      /registry must be one of/,
+    );
+    await expect(c.news.searchEntitiesResult(' ')).rejects.toThrow(/searchId/);
+    for (const registry of ['gambling', 'hmrc_mlr', 'sra', 'cqc'] as const) {
+      await c.sectorRegistries.variantSearch(registry, '00445790');
+    }
+    expect(new URL(fetch.mock.calls[0]![0]).search).toBe('?company_number=00445790');
+    expect(fetch).toHaveBeenCalledTimes(4);
   });
 });
 

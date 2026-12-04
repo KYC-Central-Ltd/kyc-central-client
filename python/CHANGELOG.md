@@ -27,6 +27,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `individual_insolvency` is no longer a documented `reports.data()` section (the backend
   drops it silently).
 
+### Added
+
+- `companies.charge_filings()`, `companies.parent_registers()` (Professional),
+  `sanctions.screen_company()`, `news.screen_entities()` (Professional),
+  `news.search_entities_result()`, `news.resolved_links()` (1 to 200 URLs, otherwise
+  `ValueError`) and the new `client.sector_registries.variant_search()` namespace
+  (`gambling`, `hmrc_mlr`, `sra`, `cqc`; anything else raises `ValueError`). Each has an
+  `Async` twin.
+- `kyccentral.PURPOSES`: the values accepted for `purpose` on screening calls.
+
 ### Changed
 
 - Docs for `analysis.company()` and `reports.data()` now name `context.adverse_media_review`;

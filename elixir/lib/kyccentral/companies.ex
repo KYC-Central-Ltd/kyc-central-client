@@ -124,6 +124,48 @@ defmodule KYCCentral.Companies do
     company_path(client, company_number, "/psc-chain-tree")
   end
 
+  @doc """
+  The registration filing of every charge, as `%{"available" => boolean, "items" => [...]}`.
+
+  One item per charge: `charge_key`, `transaction_id`, `filing_type`, `delivered_on`,
+  `document_url` and `filing_history_url` (the last three are null when the charge has
+  no creation filing). An upstream failure answers `"available" => false` with no
+  items, never an error. Available without an API key.
+  """
+  @spec charge_filings(KYCCentral.t(), String.t()) :: result()
+  def charge_filings(client, company_number) do
+    company_path(client, company_number, "/charges/filings")
+  end
+
+  @doc """
+  Stored share-register figures for each UK corporate parent in the PSC ownership
+  tree, each dated by the confirmation statement it came from. Never starts a new
+  extraction. **Professional plan.**
+
+  ## Options
+
+    * `:confirmed_overseas_entity_links` — analyst-confirmed links between an overseas
+      corporate party and its Register of Overseas Entities registration, each
+      formatted `"<party name>||<OE number>"`. Sent as repeated
+      `confirmed_overseas_entity_link` keys.
+    * `:dismissed_overseas_entity_links` — overseas-entity candidates the caller has
+      rejected, in the same format. Sent as repeated `dismissed_overseas_entity_link`
+      keys.
+  """
+  @spec parent_registers(KYCCentral.t(), String.t(), keyword()) :: result()
+  def parent_registers(client, company_number, opts \\ []) do
+    with {:ok, number} <- segment(company_number, "company_number") do
+      params = [
+        confirmed_overseas_entity_link: opts[:confirmed_overseas_entity_links],
+        dismissed_overseas_entity_link: opts[:dismissed_overseas_entity_links]
+      ]
+
+      Transport.request(client, :get, "/companies/#{number}/ownership/parent-registers",
+        params: params
+      )
+    end
+  end
+
   @doc "Registered charges (secured debt) against the company."
   @spec charges(KYCCentral.t(), String.t()) :: result()
   def charges(client, company_number), do: company_path(client, company_number, "/charges")

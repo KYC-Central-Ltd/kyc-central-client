@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
-from .._transport import AsyncResource, SyncResource, _charge_key, _seg
+from .._transport import (
+    AsyncResource,
+    SyncResource,
+    _charge_key,
+    _overseas_link_params,
+    _seg,
+)
 
 __all__ = ["AsyncCompanies", "Companies"]
 
@@ -193,6 +200,18 @@ class Companies(SyncResource):
             f"/charges/{_seg(charge_id, 'charge_id')}"
         )
 
+    def charge_filings(self, company_number: str) -> JSON:
+        """The registration filing of every charge, from Companies House.
+
+        Returns ``{"available": bool, "items": [...]}``, one item per charge with
+        a key: ``charge_key``, ``transaction_id``, ``filing_type``,
+        ``delivered_on``, ``document_url`` and ``filing_history_url``. The last
+        three are null when the charge has no creation filing. An upstream
+        failure answers ``available: false`` with no items, so an empty list is
+        not evidence that there are no charges. Available without an API key.
+        """
+        return self._get(f"/companies/{_seg(company_number, 'company_number')}/charges/filings")
+
     def charge_registrations(self, company_number: str) -> JSON:
         """Charge registration records already extracted for this company.
 
@@ -202,6 +221,34 @@ class Companies(SyncResource):
         """
         return self._get(
             f"/companies/{_seg(company_number, 'company_number')}/charges/registrations"
+        )
+
+    def parent_registers(
+        self,
+        company_number: str,
+        *,
+        confirmed_overseas_entity_links: Sequence[str] | None = None,
+        dismissed_overseas_entity_links: Sequence[str] | None = None,
+    ) -> JSON:
+        """Stored share-register figures for each UK corporate parent in the PSC tree.
+
+        Each figure is dated by the confirmation statement it came from. This
+        never starts a new extraction. **Requires a Professional plan.**
+
+        Args:
+            company_number: Companies House number of the company at the bottom of
+                the ownership tree.
+            confirmed_overseas_entity_links: Analyst-confirmed overseas-entity
+                links, as for :meth:`psc_chain_tree`. Each is
+                ``"<owner name>||<OE number>"``.
+            dismissed_overseas_entity_links: Rejected overseas-entity candidates,
+                as for :meth:`psc_chain_tree`.
+        """
+        return self._get(
+            f"/companies/{_seg(company_number, 'company_number')}/ownership/parent-registers",
+            params=_overseas_link_params(
+                confirmed_overseas_entity_links, dismissed_overseas_entity_links
+            ),
         )
 
     def insolvency(self, company_number: str) -> JSON:
@@ -418,10 +465,31 @@ class AsyncCompanies(AsyncResource):
             f"/charges/{_seg(charge_id, 'charge_id')}"
         )
 
+    async def charge_filings(self, company_number: str) -> JSON:
+        """The registration filing of every charge, from Companies House."""
+        return await self._get(
+            f"/companies/{_seg(company_number, 'company_number')}/charges/filings"
+        )
+
     async def charge_registrations(self, company_number: str) -> JSON:
         """Charge registration records already extracted for this company."""
         return await self._get(
             f"/companies/{_seg(company_number, 'company_number')}/charges/registrations"
+        )
+
+    async def parent_registers(
+        self,
+        company_number: str,
+        *,
+        confirmed_overseas_entity_links: Sequence[str] | None = None,
+        dismissed_overseas_entity_links: Sequence[str] | None = None,
+    ) -> JSON:
+        """Stored share-register figures for each UK corporate parent in the PSC tree."""
+        return await self._get(
+            f"/companies/{_seg(company_number, 'company_number')}/ownership/parent-registers",
+            params=_overseas_link_params(
+                confirmed_overseas_entity_links, dismissed_overseas_entity_links
+            ),
         )
 
     async def insolvency(self, company_number: str) -> JSON:

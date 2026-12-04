@@ -350,6 +350,8 @@ Every documented endpoint is available. Each namespace has an identical `Async` 
 | `psc_chain_tree(n)` | `GET /companies/{n}/psc-chain-tree` |
 | `charges(n)` | `GET /companies/{n}/charges` |
 | `charge(n, charge_id)` | `GET /companies/{n}/charges/{id}` |
+| `charge_filings(n)` | `GET /companies/{n}/charges/filings` |
+| `parent_registers(n, …)` **Professional** | `GET /companies/{n}/ownership/parent-registers` |
 | `charge_registrations(n)` | `GET /companies/{n}/charges/registrations` |
 | `insolvency(n)` | `GET /companies/{n}/insolvency` |
 | `disqualifications(n)` | `GET /companies/{n}/disqualifications` |
@@ -385,10 +387,14 @@ request — cheaper than six separate calls.
 | `sanctions.meta()` | `GET /sanctions/meta` |
 | `sanctions.screen(name, …)` | `GET /sanctions/screen` |
 | `sanctions.screen_names([…])` | `POST /sanctions/screen-names` |
+| `sanctions.screen_company(n, …)` | `GET /sanctions/screen-company` |
 | `sanctions.entities(…)` | `GET /sanctions/entities` |
 | `news.search_names([…])` **Professional** | `POST /news/search-names` |
 | `news.search_entities([…])` **Professional** | `POST /news/search-entities` |
 | `news.screen_company(n)` **Professional** | `GET /news/screen-company` |
+| `news.screen_entities(n, …)` **Professional** | `GET /news/screen-entities` |
+| `news.search_entities_result(search_id)` **Professional** | `GET /news/search-entities/{search_id}` |
+| `news.resolved_links([…])` | `POST /news/resolved-links` |
 | `offshore_leaks.status()` | `GET /offshore-leaks/status` |
 | `offshore_leaks.screen_names([…])` | `POST /offshore-leaks/screen-names` |
 | `offshore_leaks.screen_company(n)` | `GET /offshore-leaks/screen-company` |
@@ -408,6 +414,18 @@ Financial Sanctions Files.
 | `charity.search(q)` | `GET /charity/search` |
 | `charity.get(regno, …)` | `GET /charity/charity/{regno}` |
 | `charity.trustees(regno)` | `GET /charity/charity/{regno}/trustees` |
+</details>
+
+<details>
+<summary><b>Sector registries</b> — <code>client.sector_registries</code></summary>
+
+| Method | Endpoint |
+|---|---|
+| `sector_registries.variant_search(registry, n)` | `GET /sector-registries/{registry}/variant-search` |
+
+`registry` is one of `gambling`, `hmrc_mlr`, `sra` or `cqc`; anything else raises
+`ValueError` before a request is made. The search reads the database copy under the
+company's other names, and a match is a name match to confirm, not a finding.
 </details>
 
 <details>

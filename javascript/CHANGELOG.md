@@ -26,6 +26,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `individual_insolvency` is no longer a documented `reports.data` section; the backend
   drops it silently. The default sections are `assessment,company_data,sanctions`.
 
+### Added
+
+- `companies.chargeFilings` and `companies.parentRegisters` (Professional;
+  `confirmedOverseasEntityLinks` / `dismissedOverseasEntityLinks`).
+- `sanctions.screenCompany` (needs a key; the response has `people_not_screened`).
+- `news.screenEntities` (Professional), `news.searchEntitiesResult` and
+  `news.resolvedLinks` (1-200 URLs, from cache only).
+- `sectorRegistries.variantSearch(registry, companyNumber)`, with `registry` one of
+  `gambling`, `hmrc_mlr`, `sra`, `cqc` (checked client-side). Anonymous allowed; 24/min
+  per IP, 60/min per key.
+- `PURPOSES`, `Purpose` and `PurposeOptions` exports.
+
 ### Changed
 
 - Docs for `reports.data` and `analysis.company` now name `context.adverse_media_review`;

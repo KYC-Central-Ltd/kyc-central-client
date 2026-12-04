@@ -401,6 +401,41 @@ def _charge_key(value: str) -> str:
     return str(value).strip()
 
 
+#: Values the API accepts for the ``purpose`` of a screening call: why individuals
+#: are being screened. ``other`` needs ``purpose_text`` (at most 300 characters).
+#: Without a purpose the account's declared default applies. The API rejects a
+#: bad value with a 422 and code ``invalid_purpose``; the client does not
+#: validate it.
+PURPOSES = (
+    "cdd_onboarding",
+    "ongoing_monitoring",
+    "counterparty_check",
+    "sanctions_compliance",
+    "fraud_prevention",
+    "other",
+)
+
+
+def _purpose_params(purpose: str | None, purpose_text: str | None) -> dict[str, Any]:
+    """The ``purpose`` / ``purpose_text`` pair, as query parameters or body fields."""
+    return {"purpose": purpose, "purpose_text": purpose_text}
+
+
+def _overseas_link_params(
+    confirmed_overseas_entity_links: Sequence[str] | None,
+    dismissed_overseas_entity_links: Sequence[str] | None,
+) -> dict[str, Any]:
+    """Overseas-entity link decisions as the API's repeated singular query keys."""
+    return {
+        "confirmed_overseas_entity_link": (
+            list(confirmed_overseas_entity_links) if confirmed_overseas_entity_links else None
+        ),
+        "dismissed_overseas_entity_link": (
+            list(dismissed_overseas_entity_links) if dismissed_overseas_entity_links else None
+        ),
+    }
+
+
 def _names_body(names: Sequence[str], *, limit: int | None = None) -> dict[str, Any]:
     """Build the ``{"names": [...]}`` body used by the batch screening endpoints."""
     cleaned = [str(n).strip() for n in names if str(n).strip()]

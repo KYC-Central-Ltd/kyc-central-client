@@ -20,6 +20,13 @@ export interface FilingHistoryOptions extends PageOptions {
   category?: string;
 }
 
+export interface ParentRegistersOptions extends CallOptions {
+  /** Overseas-entity links an analyst has confirmed. Sent as repeated `confirmed_overseas_entity_link`. */
+  confirmedOverseasEntityLinks?: string[];
+  /** Overseas-entity links an analyst has dismissed. Sent as repeated `dismissed_overseas_entity_link`. */
+  dismissedOverseasEntityLinks?: string[];
+}
+
 /**
  * Filters for {@link Companies.advancedSearch}. Dates are `YYYY-MM-DD`.
  *
@@ -163,6 +170,14 @@ export class Companies {
     return this.transport.get(`/companies/${seg(companyNumber, 'companyNumber')}/charges`, options);
   }
 
+  /** Filing history for the company's charges: registrations, satisfactions and part-releases. */
+  async chargeFilings(companyNumber: string, options: CallOptions = {}): Promise<JsonObject> {
+    return this.transport.get(
+      `/companies/${seg(companyNumber, 'companyNumber')}/charges/filings`,
+      options,
+    );
+  }
+
   /** One charge in full, including the persons entitled to it. */
   async charge(
     companyNumber: string,
@@ -224,6 +239,28 @@ export class Companies {
   }
 
   // ── Professional plan ──────────────────────────────────────────────────────
+
+  /**
+   * Parent registers for the company's overseas-entity owners. Confirm or dismiss
+   * suggested links with `confirmedOverseasEntityLinks` / `dismissedOverseasEntityLinks`.
+   *
+   * **Requires an active Professional subscription.**
+   */
+  async parentRegisters(
+    companyNumber: string,
+    options: ParentRegistersOptions = {},
+  ): Promise<JsonObject> {
+    return this.transport.get(
+      `/companies/${seg(companyNumber, 'companyNumber')}/ownership/parent-registers`,
+      {
+        params: {
+          confirmed_overseas_entity_link: options.confirmedOverseasEntityLinks,
+          dismissed_overseas_entity_link: options.dismissedOverseasEntityLinks,
+        },
+        signal: options.signal,
+      },
+    );
+  }
 
   /** Filing history. **Requires an active Professional subscription.** */
   async filingHistory(
