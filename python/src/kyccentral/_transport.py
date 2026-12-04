@@ -429,12 +429,7 @@ def _lookup_params(
     ``company_number`` here is context ("the company the lookup is about"), a query
     parameter even on POST methods, never a body field.
     """
-    return {
-        "company_number": None
-        if company_number is None
-        else _seg(company_number, "company_number"),
-        **_purpose_params(purpose, purpose_text),
-    }
+    return {"company_number": company_number, **_purpose_params(purpose, purpose_text)}
 
 
 def _overseas_link_params(

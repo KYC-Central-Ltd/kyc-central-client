@@ -123,7 +123,7 @@ function normaliseEntities(entities: readonly SearchEntity[]): { entities: JsonO
     if (!key) throw new TypeError("each entity needs a non-empty 'key'");
     if (names.length === 0) throw new TypeError(`entity '${key}' needs at least one name`);
     const out: JsonObject = { key, names };
-    if (entity.group !== undefined) {
+    if (entity.group != null) {
       if (!ENTITY_GROUPS.includes(entity.group)) {
         throw new TypeError(
           `entity '${key}' group must be one of ${ENTITY_GROUPS.join(', ')}, got '${String(entity.group)}'`,
@@ -131,7 +131,7 @@ function normaliseEntities(entities: readonly SearchEntity[]): { entities: JsonO
       }
       out.group = entity.group;
     }
-    if (entity.sources !== undefined) out.sources = entity.sources;
+    if (entity.sources != null) out.sources = entity.sources;
     return out;
   });
   if (payload.length === 0) throw new TypeError('entities must contain at least one entry');

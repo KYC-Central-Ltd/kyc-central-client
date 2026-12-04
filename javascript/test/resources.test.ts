@@ -314,6 +314,16 @@ describe('purpose, company context and entity search', () => {
     });
   });
 
+  it('omits a null group or sources on searchEntities, like the other clients', async () => {
+    const { client: c, fetch } = client();
+    await c.news.searchEntities([
+      { key: 'k', names: ['x'], group: null as never, sources: null as never },
+    ]);
+    expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toEqual({
+      entities: [{ key: 'k', names: ['x'] }],
+    });
+  });
+
   it('validates entity group and waitSeconds without a request', async () => {
     const { client: c, fetch } = client();
     const entity = { key: 'k', names: ['x'] };
