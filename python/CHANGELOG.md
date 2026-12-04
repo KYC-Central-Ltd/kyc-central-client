@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## 1.0.0 — 2026-12-04
+
 ### Removed
 
 - **Breaking:** `client.hmrc_vat` (`HmrcVat`, `AsyncHmrcVat`): the API deleted

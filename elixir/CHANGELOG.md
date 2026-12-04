@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
 
+## 1.0.0 — 2026-12-04
+
 ### Removed
 
 - **Breaking.** `KYCCentral.HMRCVat` (`status/1`, `check/2`): the `/v1/hmrc-vat/*` routes
